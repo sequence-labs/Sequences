@@ -847,6 +847,129 @@ tr.rejected td {
   font-size: 11px;
 }
 
+/* Insights, as in the PawRise console. */
+.insights-tools {
+  flex-wrap: wrap;
+}
+.range {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.range select {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  min-height: 34px;
+  padding: 4px 8px;
+}
+.insights-kpis {
+  margin-bottom: 16px;
+}
+.kpi small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.kpi small.delta.up {
+  color: var(--ok);
+}
+.kpi small.delta.down {
+  color: var(--warn);
+}
+.glance {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin: 0 0 20px;
+  padding: 4px 16px;
+}
+.glance-row {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-soft);
+  font-size: 13px;
+}
+.glance-row:last-child {
+  border-bottom: 0;
+}
+.glance-row strong {
+  font-weight: 600;
+}
+.glance-go {
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--accent);
+}
+.subtabs {
+  border-bottom: 1px solid var(--border);
+  margin: 0 0 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.subtabs [role="tablist"] {
+  display: flex;
+  gap: 4px;
+}
+.subtabs [role="tab"] {
+  padding: 8px 12px;
+  color: var(--muted);
+  font-weight: 550;
+  font-size: 14px;
+  white-space: nowrap;
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.subtabs [role="tab"]:hover {
+  color: var(--text);
+}
+.subtabs [role="tab"][aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: var(--brass);
+}
+.insights-tab > * + * {
+  margin-top: 16px;
+}
+.stat-list {
+  margin: 0;
+  display: grid;
+  gap: 0;
+}
+.stat-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border-soft);
+  font-size: 13px;
+}
+.stat-list > div:last-child {
+  border-bottom: 0;
+}
+.stat-list dt {
+  color: var(--muted);
+}
+.stat-list dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+table.cohorts td.heat {
+  min-width: 64px;
+}
+.insights-foot {
+  margin: 20px 0 0;
+  font-size: 12px;
+}
+
 @media (max-width: 1050px) {
   :root {
     --sidebar-w: 204px;
@@ -913,6 +1036,10 @@ tr.rejected td {
   }
   .login-panel {
     padding: 28px 22px;
+  }
+  .glance-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
   }
 }
 @media (max-width: 600px) {
