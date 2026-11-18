@@ -71,9 +71,9 @@ async function signedGet(url, signal, mock) {
 
 export const fetchConsole = (signal) => signedGet(LIVE_API, signal, (m, mode) => m.mockConsole(mode === "empty"));
 
-/** `days`: "7", "30", "90" or "all". */
-export const fetchInsights = (days, signal) =>
-  signedGet(`${INSIGHTS_API}?days=${encodeURIComponent(days)}`, signal, (m, mode) => m.mockInsights(days, mode));
+/** `days`: "7", "30", "90" or "all"; `env`: "live", "testflight", "debug" or "all". */
+export const fetchInsights = (days, env, signal) =>
+  signedGet(`${INSIGHTS_API}?days=${encodeURIComponent(days)}&env=${encodeURIComponent(env)}`, signal, (m, mode) => m.mockInsights(days, mode, env));
 
 export function clearLegacyToken() {
   for (const store of [() => localStorage, () => sessionStorage]) {

@@ -867,6 +867,34 @@ tr.rejected td {
   min-height: 34px;
   padding: 4px 8px;
 }
+.notice {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  background: var(--warn-bg);
+  color: var(--text);
+  border-radius: 6px;
+  display: flex;
+  gap: 8px;
+  margin: 0 0 16px;
+  align-items: flex-start;
+  font-size: 13px;
+}
+.notice svg {
+  flex: none;
+  color: var(--warn);
+  margin-top: 1px;
+}
+.text-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .insights-kpis {
   margin-bottom: 16px;
 }

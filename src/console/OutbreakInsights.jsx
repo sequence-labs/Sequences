@@ -13,8 +13,16 @@ export const INSIGHT_TABS = [
   { id: "gameplay", label: "Gameplay & balance", icon: I.MapIcon },
   { id: "economy", label: "Economy", icon: I.Coins },
   { id: "money", label: "Money & ads", icon: I.Shield },
+  { id: "features", label: "Live events & co-op", icon: I.Pointer },
   { id: "reliability", label: "Reliability", icon: I.Gauge },
 ];
+const ENVS = [
+  ["live", "Live"],
+  ["testflight", "TestFlight"],
+  ["debug", "Debug"],
+  ["all", "All environments"],
+];
+const ENV_NAMES = { live: "live", testflight: "TestFlight", debug: "debug", all: "all environments" };
 const RANGES = [
   ["7", "7 days"],
   ["30", "30 days"],
@@ -192,9 +200,11 @@ function digest(d, few) {
     rows.push({
       title: "Runs",
       tab: "progression",
-      text: `${whole(started)} runs started and ${whole(ended)} finished${started > ended ? ` (${whole(started - ended)} never sent an end)` : ""}. Finished runs reach wave ${dec(k.avg_wave, 1)} on average; ${pctText(share(k.runs_won, ended))} won, ${pctText(
-        share(n0(k.runs_extracted), ended),
-      )} extracted.${worst && n0(worst.lost) >= 3 ? ` Most losses happen at wave ${whole(worst.wave)}.` : ""}`,
+      text: `${whole(started)} runs started and ${whole(ended)} sent an end${n0(k.runs_quit) ? ` (${whole(k.runs_quit)} quit from the pause menu)` : ""}${
+        n0(k.run_abandons) ? `; ${whole(k.run_abandons)} were abandoned when the app closed or crashed` : started > ended ? `; ${whole(started - ended)} never sent an end` : ""
+      }. Finished runs reach wave ${dec(k.avg_wave, 1)} on average; ${pctText(share(k.runs_won, ended))} won, ${pctText(share(n0(k.runs_extracted), ended))} extracted${
+        n0(k.runs_died) ? `, ${pctText(share(k.runs_died, ended))} died` : ""
+      }.${worst && n0(worst.lost) >= 3 ? ` Most losses happen at wave ${whole(worst.wave)}.` : ""}`,
     });
   }
   const nfs = n0(fs.new_players);
@@ -218,9 +228,24 @@ function digest(d, few) {
       title: "First session",
       tab: "progression",
       text:
-        nfs < ENOUGH
+        (nfs < ENOUGH
           ? `${whole(nfs)} new ${nfs === 1 ? "player" : "players"} so far: ${nOfM(fs.started_run, nfs)} started a run, ${nOfM(fs.finished_run, nfs)} finished one.`
-          : `The biggest first-session drop is between "${drop.from}" and "${drop.to}": ${whole(drop.lose)} of ${whole(nfs)} new players (${pctText(share(drop.lose, nfs))}).`,
+          : `The biggest first-session drop is between "${drop.from}" and "${drop.to}": ${whole(drop.lose)} of ${whole(nfs)} new players (${pctText(share(drop.lose, nfs))}).`) +
+        (n0(fs.saw_hint) ? ` ${nOfM(fs.tutorial_done, fs.saw_hint)} who saw the controls hint finished it.` : ""),
+    });
+  }
+  const killers = list(game.killed_by).filter((x) => n0(x.player_downs) + n0(x.run_deaths) > 0);
+  const bosses = list(game.bosses);
+  if (killers.length || bosses.length) {
+    const top = killers[0];
+    const fights = bosses.reduce((a, b) => a + n0(b.fights), 0),
+      wins = bosses.reduce((a, b) => a + n0(b.killed), 0);
+    rows.push({
+      title: "Deaths and bosses",
+      tab: "gameplay",
+      text: `${top ? `${label(top.enemy)} downs players most (${whole(n0(top.player_downs))} downs, ${whole(n0(top.run_deaths))} run deaths).` : ""}${
+        fights ? ` Bosses were beaten in ${fights < ENOUGH ? nOfM(wins, fights) : `${pctText(share(wins, fights))} of`} fights.` : ""
+      }`.trim(),
     });
   }
   const arenas = list(game.arenas).filter((a) => n0(a.runs) >= ENOUGH);
@@ -250,13 +275,13 @@ function digest(d, few) {
   });
   const models = list(rel.models).filter((m) => n0(m.runs) >= ENOUGH && num(m.avg_fps) !== null);
   const slow = models.sort((a, b) => n0(a.avg_fps) - n0(b.avg_fps))[0];
-  if (num(k.avg_fps) !== null)
+  if (num(k.avg_fps) !== null || n0(k.abnormal_exits) || n0(k.errors))
     rows.push({
-      title: "Performance",
+      title: "Stability",
       tab: "reliability",
-      text: `Runs average ${whole(k.avg_fps)} fps.${slow && n0(slow.avg_fps) < 45 ? ` ${text(slow.model)} is slowest at ${whole(slow.avg_fps)} fps.` : ""}${
-        n0(k.wallet_corrections) ? ` The server corrected ${whole(k.wallet_corrections)} wallets.` : ""
-      }`,
+      text: `${num(k.avg_fps) !== null ? `Runs average ${whole(k.avg_fps)} fps.` : ""}${slow && n0(slow.avg_fps) < 45 ? ` ${text(slow.model)} is slowest at ${whole(slow.avg_fps)} fps.` : ""}${
+        n0(k.sessions) ? ` ${whole(k.abnormal_exits)} sessions ended in a crash or force-quit (${pctText(100 - (share(k.abnormal_exits, k.sessions) ?? 0), 1)} crash-free).` : ""
+      }${n0(k.errors) ? ` ${whole(k.errors)} errors reported.` : ""}${n0(k.wallet_corrections) ? ` The server corrected ${whole(k.wallet_corrections)} wallets.` : ""}`.trim(),
     });
   if (few && active) rows.push({ title: "Note", text: `With under ${FEW} players, changes against the previous period aren't shown; rates read as "n of m".` });
   return rows;
@@ -373,6 +398,11 @@ function Engagement({ d, series }) {
         <Bars title="Sessions per player" rows={list(e.sessions_per_player).map((r) => ({ label: r.bucket, value: n0(r.players) }))} slot={2} empty="No sessions yet." />
         <Bars title="Time between sessions" rows={list(e.gaps).map((r) => ({ label: r.bucket, value: n0(r.count) }))} slot={3} empty="Nobody has come back for a second session yet." />
       </div>
+      <div className="dash-grid three">
+        <Bars title="How they play" rows={list(e.inputs).map((r) => ({ label: label(r.name), value: n0(r.players) }))} note="Players by input on their latest session (build 12+)." empty="Recorded from build 12." />
+        <Bars title="Device" slot={2} rows={list(e.device_classes).map((r) => ({ label: label(r.name), value: n0(r.players) }))} empty="Recorded from build 12." />
+        <Bars title="Operating system" slot={3} rows={list(e.os).map((r) => ({ label: text(r.name), value: n0(r.players) }))} empty="Recorded from build 12." />
+      </div>
       <div className="dash-grid">
         <Columns title="Sessions by hour (UTC)" labels={hours.map((_, i) => String(i))} values={hours} every={3} empty="No sessions yet." />
         <Columns title="Sessions by weekday (UTC)" labels={["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]} values={week} empty="No sessions yet." />
@@ -384,7 +414,9 @@ function Engagement({ d, series }) {
             ["Events per session", whole(e.avg_events_per_session)],
             ["Taps per session", whole(e.avg_taps_per_session)],
             ["Sessions with no end", whole(e.unended_sessions), "Started but never sent session_end: closed from the app switcher, or crashed."],
+            ["Sessions that ended mid-run", whole(e.ended_in_run)],
             ["Resumes from background", whole(e.resumes)],
+            ...list(e.end_reasons).map((r) => [`Ended by ${text(r.name)}`, whole(r.sessions)]),
             ["Signed in with Apple", seen ? `${nOfM(e.signed_in, seen)} players` : "—"],
             ["Supporters", seen ? `${nOfM(e.supporters, seen)} players` : "—"],
           ]}
@@ -440,6 +472,8 @@ function Progression({ d }) {
     nfs = n0(fs.new_players);
   const steps = [
     ["Opened the game", nfs],
+    ["Saw the controls hint", fs.saw_hint],
+    ["Finished the controls hint", fs.tutorial_done],
     ["Started a run", fs.started_run],
     ["Cleared wave 1", fs.cleared_wave_1],
     ["Cleared wave 3", fs.cleared_wave_3],
@@ -479,6 +513,7 @@ function Progression({ d }) {
             { label: "Runs", num: true, render: (r) => whole(r.runs) },
             { label: "Won", num: true, render: (r) => whole(r.won) },
             { label: "Extracted", num: true, render: (r) => whole(r.extracted) },
+            { label: "Quit", num: true, render: (r) => whole(r.quit) },
             { label: "Lost", num: true, render: (r) => <span className={n0(r.lost) ? "bad-text" : undefined}>{whole(r.lost)}</span> },
             { label: "Share", num: true, render: (r) => pctText(share(r.runs, endTotal)) },
           ]}
@@ -494,6 +529,8 @@ function Progression({ d }) {
             { label: "Players", num: true, render: (r) => whole(r.players) },
             { label: "Avg time", num: true, render: (r) => mss(r.avg_sec) },
             { label: "Avg HP left", num: true, render: (r) => whole(r.avg_hp) },
+            { label: "Damage", num: true, render: (r) => whole(r.avg_damage) },
+            { label: "Grenades", num: true, render: (r) => dec(r.avg_grenades, 2) },
             { label: "Perfect", num: true, render: (r) => pctText(num(r.perfect_pct)) },
           ]}
         />
@@ -507,10 +544,79 @@ function Progression({ d }) {
           { label: "Level", render: (r) => whole(r.level) },
           { label: "Players", num: true, render: (r) => whole(r.players) },
           { label: "Median hours since install", num: true, render: (r) => dec(r.median_hours) },
+          { label: "Median minutes played", num: true, render: (r) => dec(r.median_play_min) },
+          { label: "Median runs", num: true, render: (r) => dec(r.median_runs) },
           { label: "Median wave", num: true, render: (r) => dec(r.median_wave) },
         ]}
       />
+      <Campaign rows={list(p.campaign)} />
+      <div className="dash-grid">
+        <TableCard
+          title="Unlocks"
+          scroll
+          rows={list(p.unlocks)}
+          empty="No unlocks in this range (recorded from build 12)."
+          cols={[
+            { label: "Unlocked", render: (r) => <strong>{label(r.id)}</strong> },
+            { label: "Kind", render: (r) => <small>{text(r.kind)}</small> },
+            { label: "Via", render: (r) => <small>{text(r.via)}</small> },
+            { label: "Times", num: true, render: (r) => whole(r.count) },
+            { label: "Players", num: true, render: (r) => whole(r.players) },
+          ]}
+        />
+        <TableCard
+          title="Achievements"
+          scroll
+          rows={list(p.achievements)}
+          empty="No achievements in this range (recorded from build 12)."
+          cols={[
+            { label: "Achievement", render: (r) => <strong>{label(r.id)}</strong> },
+            { label: "Players", num: true, render: (r) => whole(r.players) },
+            { label: "Crystals paid", num: true, render: (r) => whole(r.crystals) },
+          ]}
+        />
+      </div>
     </>
+  );
+}
+
+/** Campaign nights: one row per night and arena, results side by side. */
+function Campaign({ rows }) {
+  const results = [...new Set(rows.map((r) => text(r.result)))].sort();
+  const byKey = new Map();
+  for (const r of rows) {
+    const key = `${r.night}|${r.arena}`;
+    const row = byKey.get(key) ?? { night: r.night, arena: r.arena, total: 0, players: 0, waves: [], counts: {} };
+    row.counts[text(r.result)] = n0(r.count);
+    row.total += n0(r.count);
+    row.players = Math.max(row.players, n0(r.players));
+    if (num(r.avg_wave) !== null) row.waves.push([n0(r.avg_wave), n0(r.count)]);
+    byKey.set(key, row);
+  }
+  const table = [...byKey.values()].sort((a, b) => n0(a.night) - n0(b.night));
+  return (
+    <TableCard
+      title="Campaign nights"
+      detail="attempts and how they ended"
+      scroll
+      rows={table}
+      empty="No campaign nights in this range (recorded from build 12)."
+      cols={[
+        { label: "Night", render: (r) => whole(r.night) },
+        { label: "Arena", render: (r) => label(r.arena) },
+        { label: "Attempts", num: true, render: (r) => whole(r.total) },
+        { label: "Players", num: true, render: (r) => whole(r.players) },
+        ...results.map((res) => ({ label: label(res), num: true, render: (r) => (r.counts[res] ? `${whole(r.counts[res])} (${pctText(share(r.counts[res], r.total))})` : "—") })),
+        {
+          label: "Avg wave",
+          num: true,
+          render: (r) => {
+            const n = r.waves.reduce((a, [, c]) => a + c, 0);
+            return n ? dec(r.waves.reduce((a, [w, c]) => a + w * c, 0) / n) : "—";
+          },
+        },
+      ]}
+    />
   );
 }
 
@@ -531,16 +637,68 @@ function Gameplay({ d }) {
           { label: "Players", num: true, render: (r) => whole(r.players) },
           { label: "Won", num: true, render: (r) => pctText(num(r.won_pct)) },
           { label: "Extracted", num: true, render: (r) => pctText(num(r.extract_pct)) },
+          { label: "Quit", num: true, render: (r) => pctText(num(r.quit_pct)) },
           { label: "Avg wave", num: true, render: (r) => dec(r.avg_wave) },
           { label: "Best", num: true, render: (r) => whole(r.max_wave) },
           { label: "Avg min", num: true, render: (r) => dec(r.avg_min) },
           { label: "Kills", num: true, render: (r) => whole(r.avg_kills) },
           { label: "Downs", num: true, render: (r) => dec(r.avg_downs, 2) },
           { label: "Bosses", num: true, render: (r) => dec(r.avg_bosses, 2) },
+          { label: "Damage taken", num: true, render: (r) => whole(r.avg_damage) },
+          { label: "Revives", num: true, render: (r) => dec(r.avg_revives, 2) },
+          { label: "Medkits", num: true, render: (r) => dec(r.avg_medkits, 2) },
+          { label: "Grenades", num: true, render: (r) => dec(r.avg_grenades, 2) },
+          { label: "Accuracy", num: true, render: (r) => pctText(num(r.accuracy)) },
           { label: "Cash", num: true, render: (r) => whole(r.avg_cash) },
           { label: "XP", num: true, render: (r) => whole(r.avg_xp) },
         ]}
       />
+      <div className="dash-grid three">
+        <Bars title="How runs end" rows={list(g.end_reasons).map((r) => ({ label: label(r.reason), value: n0(r.runs) }))} note="Builds before 12 don't send a reason; those runs are classed from won/extracted." empty="No finished runs yet." />
+        <Bars title="Modes" slot={2} rows={named(g.modes)} empty="No runs yet." />
+        <Bars title="Who goes down" slot={3} rows={list(g.downs).map((r) => ({ label: label(r.who), value: n0(r.downs) }))} empty="Nobody went down." />
+      </div>
+      <div className="dash-grid">
+        <TableCard
+          title="What kills players"
+          scroll
+          rows={list(g.killed_by)}
+          empty="No deaths with a cause yet (recorded from build 12)."
+          cols={[
+            { label: "Enemy", render: (r) => <strong>{label(r.enemy)}</strong> },
+            { label: "Player downs", num: true, render: (r) => whole(r.player_downs) },
+            { label: "Buddy downs", num: true, render: (r) => whole(r.buddy_downs) },
+            { label: "Run deaths", num: true, render: (r) => <span className={n0(r.run_deaths) ? "bad-text" : undefined}>{whole(r.run_deaths)}</span> },
+          ]}
+        />
+        <TableCard
+          title="Boss fights"
+          rows={list(g.bosses)}
+          empty="No boss fights yet (recorded from build 12)."
+          cols={[
+            { label: "Boss", render: (r) => <strong>{label(r.boss)}</strong> },
+            { label: "Fights", num: true, render: (r) => whole(r.fights) },
+            { label: "Beaten", num: true, render: (r) => pctText(share(r.killed, r.fights)) },
+            { label: "Lost", num: true, render: (r) => whole(r.lost) },
+            { label: "Other", num: true, render: (r) => whole(r.other) },
+            { label: "Avg time", num: true, render: (r) => mss(r.avg_sec) },
+            { label: "Damage", num: true, render: (r) => whole(r.avg_damage) },
+            { label: "Avg wave", num: true, render: (r) => dec(r.avg_wave) },
+          ]}
+        />
+        <Bars title="Kills by enemy" slot={2} rows={list(g.enemy_kills).map((r) => ({ label: label(r.enemy), value: n0(r.kills) }))} note="From finished runs; the squad's kills." empty="Recorded from build 12." />
+        <TableCard
+          title="Abandoned runs"
+          detail="the app closed or crashed mid-night"
+          rows={list(g.abandons)}
+          empty="No abandoned runs (recorded from build 12)."
+          cols={[
+            { label: "Why", render: (r) => <strong>{label(r.reason)}</strong> },
+            { label: "Runs", num: true, render: (r) => whole(r.runs) },
+            { label: "Avg wave", num: true, render: (r) => dec(r.avg_wave) },
+          ]}
+        />
+      </div>
       <TableCard
         title="Guns"
         detail="picks from run starts; results from finished runs"
@@ -557,6 +715,8 @@ function Gameplay({ d }) {
           { label: "Kills", num: true, render: (r) => whole(r.avg_kills) },
           { label: "Won", num: true, render: (r) => pctText(num(r.won_pct)) },
           { label: "Extracted", num: true, render: (r) => pctText(num(r.extract_pct)) },
+          { label: "Accuracy", num: true, render: (r) => pctText(num(r.accuracy)) },
+          { label: "Damage taken", num: true, render: (r) => whole(r.avg_damage) },
         ]}
       />
       <div className="dash-grid three">
@@ -600,11 +760,12 @@ function Gameplay({ d }) {
           ]}
         />
         <TableCard
-          title="Gun purchases"
+          title="Guns and gear bought"
           rows={list(g.gun_buys)}
-          empty="No guns bought."
+          empty="Nothing bought."
           cols={[
-            { label: "Gun", render: (r) => <strong>{label(r.id)}</strong> },
+            { label: "Item", render: (r) => <strong>{label(r.id)}</strong> },
+            { label: "Kind", render: (r) => <small>{text(r.kind)}</small> },
             { label: "Buys", num: true, render: (r) => whole(r.buys) },
             { label: "Cash", num: true, render: (r) => whole(r.cash) },
             { label: "Crystals", num: true, render: (r) => whole(r.crystals) },
@@ -702,7 +863,7 @@ function Economy({ d, series }) {
             ["Crystals: largest / total", `${whole(w.crystals_max)} / ${whole(w.crystals_total)}`],
             ["Flagged wallets", whole(w.flagged)],
           ]}
-          note="Balances right now, across every wallet (not limited to the range)."
+          note="Balances right now for this environment's players (not limited to the range)."
         />
         <Stats
           title="Corrections and rejections"
@@ -712,6 +873,37 @@ function Economy({ d, series }) {
             ["Cash change from corrections", whole(c.cash_delta)],
             ["Crystal change from corrections", whole(c.crystals_delta)],
             ...list(e.rejections).map((r) => [`Rejected ${text(r.reason)}`, `${whole(r.count)}×`, text(r.note)]),
+          ]}
+        />
+      </div>
+      <div className="dash-grid">
+        <TableCard
+          title="Spending by item"
+          detail="server ledger, build 12+"
+          scroll
+          rows={list(e.sinks)}
+          empty="No itemised spending yet (builds before 12 sent spends without the item)."
+          cols={[
+            { label: "Item", render: (r) => <strong>{label(r.item)}</strong> },
+            { label: "On", render: (r) => <small>{text(r.reason)}</small> },
+            { label: "Buys", num: true, render: (r) => whole(r.ops) },
+            { label: "Players", num: true, render: (r) => whole(r.players) },
+            { label: "Cash", num: true, render: (r) => whole(r.cash) },
+            { label: "Crystals", num: true, render: (r) => whole(r.crystals) },
+          ]}
+        />
+        <TableCard
+          title="Earnings outside runs"
+          detail="earn events: daily, crates, events, achievements"
+          scroll
+          rows={list(e.earn_sources)}
+          empty="No earn events yet (recorded from build 12)."
+          cols={[
+            { label: "Source", render: (r) => <strong>{label(r.source)}</strong> },
+            { label: "Id", render: (r) => <small>{text(r.id)}</small> },
+            { label: "Times", num: true, render: (r) => whole(r.count) },
+            { label: "Cash", num: true, render: (r) => whole(r.cash) },
+            { label: "Crystals", num: true, render: (r) => whole(r.crystals) },
           ]}
         />
       </div>
@@ -748,7 +940,10 @@ function Money({ d, series }) {
             ["Paying share of active players", rate(k.payers, k.active, n0(k.active) < FEW)],
             ["Revenue per daily active player", activeDays ? usd(n0(k.revenue_usd) / activeDays) : "—"],
             ["Revenue per paying player", n0(k.payers) ? usd(n0(k.revenue_usd) / n0(k.payers)) : "—"],
+            ["First-time buyers", whole(m.first_purchases)],
             ["Restored purchases", whole(m.restored)],
+            ["Receipts Apple rejected", whole(m.iap_rejected)],
+            ["Store visits", whole(k.store_views)],
             ["All time: revenue / paying players", `${usd(m.revenue_all_time)} / ${whole(m.payers_all_time)}`],
           ]}
         />
@@ -762,6 +957,7 @@ function Money({ d, series }) {
         cols={[
           { label: "Product", render: (r) => <span className="code">{text(r.product)}</span> },
           { label: "Price", num: true, render: (r) => usd(r.usd) },
+          { label: "Shown", num: true, render: (r) => whole(r.shown) },
           { label: "Started", num: true, render: (r) => whole(r.started) },
           { label: "Players", num: true, render: (r) => whole(r.start_players) },
           { label: "Bought", num: true, render: (r) => whole(r.purchases) },
@@ -771,7 +967,39 @@ function Money({ d, series }) {
         ]}
       />
       <div className="dash-grid">
+        <TableCard
+          title="Where players buy"
+          detail="offer shown → purchase sheet → bought (build 12+)"
+          rows={list(m.placements)}
+          empty="No placements recorded yet."
+          cols={[
+            { label: "Placement", render: (r) => <span className="code">{text(r.placement)}</span> },
+            { label: "Shown", num: true, render: (r) => whole(r.shown) },
+            { label: "Started", num: true, render: (r) => whole(r.started) },
+            { label: "Bought", num: true, render: (r) => whole(r.bought) },
+            { label: "Shown → bought", num: true, render: (r) => pctText(share(r.bought, r.shown), 1) },
+          ]}
+        />
+        <TableCard
+          title="Offers shown"
+          scroll
+          rows={list(m.offers)}
+          empty="No offers shown yet (recorded from build 12)."
+          cols={[
+            { label: "Offer", render: (r) => <span className="code">{text(r.id)}</span> },
+            { label: "Where", render: (r) => <small>{text(r.placement)}</small> },
+            { label: "Shown", num: true, render: (r) => whole(r.shown) },
+            { label: "Players", num: true, render: (r) => whole(r.players) },
+            { label: "Already owned", num: true, render: (r) => whole(r.owned) },
+          ]}
+        />
+      </div>
+      <div className="dash-grid three">
+        <Bars title="Store visits by tab" rows={list(m.store_views).map((r) => ({ label: text(r.placement), value: n0(r.views) }))} empty="No store visits yet (recorded from build 12)." />
+        <Bars title="Failed purchases by type" slot={3} rows={list(m.fail_codes).map((r) => ({ label: label(r.code), value: n0(r.count) }))} empty="No failed purchases." />
         <Bars title="Why purchases failed" rows={list(m.fail_reasons).map((r) => ({ label: text(r.reason), value: n0(r.count) }))} slot={2} empty="No failed purchases." />
+      </div>
+      <div className="dash-grid">
         <TableCard
           title="Rewarded ads"
           rows={list(m.ads)}
@@ -779,12 +1007,79 @@ function Money({ d, series }) {
           cols={[
             { label: "Placement", render: (r) => <strong>{label(r.placement)}</strong> },
             { label: "Shown", num: true, render: (r) => whole(r.shown) },
+            { label: "Filled", num: true, render: (r) => whole(r.filled) },
             { label: "Rewarded", num: true, render: (r) => whole(r.rewarded) },
             { label: "Completion", num: true, render: (r) => pctText(share(r.rewarded, r.shown)) },
             { label: "Players", num: true, render: (r) => whole(r.players) },
           ]}
         />
       </div>
+    </>
+  );
+}
+
+function Features({ d }) {
+  const f = obj(d.features),
+    soc = obj(f.social),
+    up = obj(f.updates),
+    e = obj(d.engagement);
+  return (
+    <>
+      <TableCard
+        title="Live events"
+        detail="seen → contributed → reached the goal → claimed"
+        scroll
+        rows={list(f.live_events)}
+        empty="No live-event activity in this range (recorded from build 12; builds 9–11 only sent claims)."
+        cols={[
+          { label: "Event", render: (r) => <strong>{label(r.id)}</strong> },
+          { label: "Saw it", num: true, render: (r) => whole(r.viewers) },
+          { label: "Views", num: true, render: (r) => whole(r.views) },
+          { label: "Contributed", num: true, render: (r) => whole(r.contributors) },
+          { label: "Reached goal", num: true, render: (r) => whole(r.reached_goal) },
+          { label: "Claimed", num: true, render: (r) => whole(r.claimers) },
+          { label: "Goal", num: true, render: (r) => whole(r.goal) },
+          { label: "Saw → claimed", num: true, render: (r) => pctText(share(r.claimers, r.viewers)) },
+        ]}
+      />
+      <div className="dash-grid">
+        <Stats
+          title="Co-op and friends"
+          rows={[
+            ["Players who used social features", whole(soc.social_players)],
+            ["Co-op runs", whole(soc.coop_runs)],
+            ["Players in co-op", whole(soc.coop_players)],
+            ["Lobbies opened (online)", `${whole(soc.lobbies_opened)} (${whole(soc.lobbies_online)})`],
+            ["Lobby joins", whole(soc.lobby_joins)],
+            ["Invites sent", whole(soc.invites_sent)],
+            ["Friends added", whole(soc.friends_added)],
+            ["Update prompts → accepted", `${whole(up.prompts)} → ${whole(up.accepted)}`],
+          ]}
+          note="Recorded from build 12, except update prompts."
+        />
+        <TableCard
+          title="Co-op disconnects"
+          rows={list(f.disconnects)}
+          empty="No co-op disconnects."
+          cols={[
+            { label: "Reason", render: (r) => <strong>{label(r.reason)}</strong> },
+            { label: "As host", num: true, render: (r) => whole(r.as_host) },
+            { label: "As guest", num: true, render: (r) => whole(r.as_guest) },
+          ]}
+        />
+      </div>
+      <TableCard
+        title="Settings changed"
+        scroll
+        rows={list(e.settings)}
+        empty="No settings changed in this range (recorded from build 12)."
+        cols={[
+          { label: "Setting", render: (r) => <strong>{label(r.key)}</strong> },
+          { label: "Changed to", render: (r) => <span className="code">{text(r.value)}</span> },
+          { label: "Times", num: true, render: (r) => whole(r.changes) },
+          { label: "Players", num: true, render: (r) => whole(r.players) },
+        ]}
+      />
     </>
   );
 }
@@ -804,18 +1099,38 @@ function Reliability({ d, series }) {
             { name: "Started", values: series.rows.map((x) => n0(x.runs)) },
             { name: "Finished", values: series.rows.map((x) => n0(x.ended)) },
           ]}
-          note="A gap means runs that never sent an end: quit from the app switcher, or a crash."
+          note="From build 12, quitting from the pause menu sends an end; a remaining gap is the app being closed or crashing mid-run."
           empty="No days in this range."
         />
-        <Bars title="Frame rate of finished runs" rows={list(r.fps).map((x) => ({ label: x.bucket + " fps", value: n0(x.runs) }))} slot={3} empty="No frame rates recorded." />
+        <LineChart
+          title="Crashes and errors"
+          points={series.points}
+          unit={series.unit + "s"}
+          series={[
+            { name: "Crash or force-quit", values: series.rows.map((x) => n0(x.abnormal)) },
+            { name: "Abandoned runs", values: series.rows.map((x) => n0(x.abandoned)) },
+            { name: "Errors", values: series.rows.map((x) => n0(x.errors)) },
+          ]}
+          note="Reported on the next launch after a session or run never ended (build 12+)."
+          empty="No days in this range."
+        />
+      </div>
+      <div className="dash-grid">
+        <Bars title="Average frame rate per run" rows={list(r.fps).map((x) => ({ label: x.bucket + " fps", value: n0(x.runs) }))} slot={3} empty="No frame rates recorded." />
+        <Bars title="Worst 5% frame rate per run" rows={list(r.fps_low).map((x) => ({ label: x.bucket + " fps", value: n0(x.runs) }))} slot={2} note="The slowest moments of each run (build 12+)." empty="Recorded from build 12." />
       </div>
       <div className="dash-grid">
         <Stats
           title="Health"
           rows={[
             ["Average fps", whole(k.avg_fps)],
+            ["Crash-free sessions", n0(k.sessions) ? pctText(100 - (share(k.abnormal_exits, k.sessions) ?? 0), 1) : "—", "Sessions not followed by an abnormal_exit report (build 12+)."],
+            ["Crashes or force-quits", whole(k.abnormal_exits)],
+            ["Runs abandoned", whole(k.run_abandons)],
+            ["Runs quit from the pause menu", whole(k.runs_quit)],
             ["Runs with no end", whole(Math.max(0, n0(k.runs) - n0(k.runs_ended)))],
             ["Sessions with no end", whole(e.unended_sessions)],
+            ["Errors reported", whole(k.errors)],
             ["Rejected server operations", whole(k.rejected_ops)],
             ["Wallets corrected", whole(k.wallet_corrections)],
           ]}
@@ -825,11 +1140,13 @@ function Reliability({ d, series }) {
           rows={list(r.versions)}
           empty="No events in this range."
           cols={[
-            { label: "Version", render: (x) => <strong>{text(x.version)}</strong> },
-            { label: "Platform", render: (x) => <small>{text(x.platform)}</small> },
+            { label: "Version", render: (x) => <strong>{text(x.version)}{x.app_build ? ` (${x.app_build})` : ""}</strong> },
+            { label: "Where", render: (x) => <small>{[ENV_NAMES[x.env] ?? x.env, x.platform].filter(Boolean).join(" · ")}</small> },
             { label: "Players", num: true, render: (x) => whole(x.players) },
             { label: "Sessions", num: true, render: (x) => whole(x.sessions) },
             { label: "Ended", num: true, render: (x) => pctText(share(x.ended, x.sessions)) },
+            { label: "Crashes", num: true, render: (x) => <span className={n0(x.abnormal) ? "bad-text" : undefined}>{whole(x.abnormal)}</span> },
+            { label: "Errors", num: true, render: (x) => whole(x.errors) },
             { label: "Runs", num: true, render: (x) => whole(x.runs) },
             { label: "Avg fps", num: true, render: (x) => whole(x.avg_fps) },
           ]}
@@ -846,8 +1163,49 @@ function Reliability({ d, series }) {
             { label: "Players", num: true, render: (x) => whole(x.players) },
             { label: "Runs", num: true, render: (x) => whole(x.runs) },
             { label: "Avg fps", num: true, render: (x) => whole(x.avg_fps) },
-            { label: "Worst 10%", num: true, render: (x) => whole(x.p10_fps) },
-            { label: "Under 30 fps", num: true, render: (x) => <span className={n0(x.slow_runs) ? "bad-text" : undefined}>{whole(x.slow_runs)}</span> },
+            { label: "Worst 10% of runs", num: true, render: (x) => whole(x.p10_fps) },
+            { label: "Avg 5% low", num: true, render: (x) => whole(x.avg_fps_p5) },
+            { label: "Memory MB", num: true, render: (x) => whole(x.avg_mem_mb) },
+            { label: "Crashes", num: true, render: (x) => whole(x.abnormal) },
+            { label: "Slow runs", num: true, render: (x) => <span className={n0(x.slow_runs) ? "bad-text" : undefined}>{whole(x.slow_runs)}</span> },
+          ]}
+        />
+        <TableCard
+          title="Where crashes happen"
+          detail="last screen before a crash or force-quit"
+          rows={list(r.abnormal)}
+          empty="No crashes reported (recorded from build 12)."
+          cols={[
+            { label: "Screen", render: (x) => <span className="code">{text(x.screen)}</span> },
+            { label: "In a run", render: (x) => (x.in_run ? "Yes" : "No") },
+            { label: "Times", num: true, render: (x) => whole(x.count) },
+            { label: "Players", num: true, render: (x) => whole(x.players) },
+            { label: "Last event", render: (x) => <small>{text(x.last_event)}</small> },
+          ]}
+        />
+        <TableCard
+          title="Errors"
+          scroll
+          rows={list(r.errors)}
+          empty="No errors reported (recorded from build 12)."
+          cols={[
+            { label: "Where", render: (x) => <strong>{text(x.where)}</strong> },
+            { label: "Code", render: (x) => <span className="code">{text(x.code)}</span> },
+            { label: "Times", num: true, render: (x) => whole(x.count) },
+            { label: "Players", num: true, render: (x) => whole(x.players) },
+            { label: "Example", render: (x) => <small title={text(x.message)}>{text(x.message)}</small> },
+          ]}
+        />
+        <TableCard
+          title="Load times"
+          rows={list(r.load_times)}
+          empty="No load times yet (recorded from build 12)."
+          cols={[
+            { label: "Loading", render: (x) => <strong>{x.what === "cold" ? "App start" : x.what === "arena" ? "Arena" : label(x.what)}</strong> },
+            { label: "Loads", num: true, render: (x) => whole(x.count) },
+            { label: "Median", num: true, render: (x) => `${dec(n0(x.p50_ms) / 1000, 2)} s` },
+            { label: "Slowest 10%", num: true, render: (x) => `${dec(n0(x.p90_ms) / 1000, 2)} s` },
+            { label: "Worst", num: true, render: (x) => `${dec(n0(x.max_ms) / 1000, 2)} s` },
           ]}
         />
         <TableCard
@@ -875,19 +1233,26 @@ export default function Insights({ tab, onAuthError }) {
       return "30";
     }
   });
+  const [env, V] = useState(() => {
+    try {
+      return sessionStorage.getItem("outbreak-insights-env") || "live";
+    } catch {
+      return "live";
+    }
+  });
   const [data, D] = useState(null),
     [error, E] = useState(""),
     [loading, L] = useState(true),
     [updated, U] = useState(0);
   const generation = useRef(0);
   const load = useCallback(
-    async (r) => {
+    async (r, v) => {
       const mine = ++generation.current;
       L(true);
       const ctl = new AbortController(),
         timer = setTimeout(() => ctl.abort(), TIMEOUT * 2);
       try {
-        const d = await fetchInsights(r, ctl.signal);
+        const d = await fetchInsights(r, v, ctl.signal);
         if (mine !== generation.current) return;
         D(d);
         U(Date.now());
@@ -906,18 +1271,19 @@ export default function Insights({ tab, onAuthError }) {
   useEffect(() => {
     try {
       sessionStorage.setItem("outbreak-insights-range", range);
+      sessionStorage.setItem("outbreak-insights-env", env);
     } catch {
       /* not needed */
     }
-    void load(range);
+    void load(range, env);
     const t = setInterval(() => {
-      if (!document.hidden) void load(range);
+      if (!document.hidden) void load(range, env);
     }, REFRESH);
     return () => {
       clearInterval(t);
       generation.current++;
     };
-  }, [range, load]);
+  }, [range, env, load]);
 
   const k = obj(data?.kpi),
     prev = data?.prev ? obj(data.prev) : null;
@@ -928,6 +1294,11 @@ export default function Insights({ tab, onAuthError }) {
   const d1 = (p) => (n0(p?.cohort_size) ? share(p.cohort_back_d1, p.cohort_size) : null);
   const perPlayer = (p) => (n0(p?.active) ? n0(p.runs) / n0(p.active) : null);
   const winRate = (p) => share(p?.runs_won, p?.runs_ended);
+  const crashFree = (p) => (n0(p?.sessions) ? 100 - (share(p.abnormal_exits, p.sessions) ?? 0) : null);
+  // Where the data is when the chosen environment has none in this range.
+  const envCounts = obj(data?.envs);
+  const elsewhere = Object.entries(envCounts).filter(([e_, n]) => e_ !== env && n0(n) > 0);
+  const emptyHere = data && env !== "all" && !n0(envCounts[env]) && elsewhere.length > 0;
   const rangeName = range === "all" ? "All time" : `Last ${range} days`;
   const tiles = data
     ? [
@@ -942,14 +1313,13 @@ export default function Insights({ tab, onAuthError }) {
           lines: [!n0(k.cohort_size) ? "Too early to tell" : n0(k.cohort_size) < ENOUGH ? "New players, early data" : `${nOfM(k.cohort_back_d1, k.cohort_size)} new players`],
         },
         { title: "Average session", value: mss(k.avg_session_sec), now: num(k.avg_session_sec), was: num(prev?.avg_session_sec), lines: [`${whole(k.sessions)} sessions`] },
-        { title: "Runs per player", value: perPlayer(k) === null ? "—" : dec(perPlayer(k), 1), now: perPlayer(k), was: perPlayer(prev), lines: [`${whole(k.runs)} runs, ${whole(k.runs_ended)} finished`] },
         {
           title: "Runs won",
           value: n0(k.runs_ended) ? (few ? nOfM(k.runs_won, k.runs_ended) : pctText(winRate(k))) : "—",
           now: winRate(k),
           was: winRate(prev),
           points: true,
-          lines: [`average wave ${dec(k.avg_wave)}`],
+          lines: [`${perPlayer(k) === null ? "—" : dec(perPlayer(k), 1)} runs per player · average wave ${dec(k.avg_wave)}`],
         },
         {
           title: "Revenue",
@@ -959,10 +1329,19 @@ export default function Insights({ tab, onAuthError }) {
           lines: [n0(k.sandbox_usd) ? `+ ${usd(k.sandbox_usd)} Sandbox (not counted)` : `${whole(k.purchases)} purchases`],
         },
         { title: "Paying players", value: n0(k.active) ? rate(k.payers, k.active, few) : "—", now: share(k.payers, k.active), was: share(prev?.payers, prev?.active), points: true, lines: [`${whole(k.payers)} paid`] },
+        {
+          title: "Crash-free sessions",
+          value: n0(k.sessions) ? pctText(crashFree(k), 1) : "—",
+          now: crashFree(k),
+          was: crashFree(prev),
+          points: true,
+          lines: [`${whole(k.abnormal_exits)} crashes or force-quits`],
+          info: "Sessions not followed by an abnormal_exit report on the next launch. Builds before 12 don't report, so older data reads as crash-free.",
+        },
       ]
     : [];
   const glance = data ? digest(data, few) : [];
-  const Tab = { retention: Retention, engagement: Engagement, progression: Progression, gameplay: Gameplay, economy: Economy, money: Money, reliability: Reliability }[tab] ?? Retention;
+  const Tab = { retention: Retention, engagement: Engagement, progression: Progression, gameplay: Gameplay, economy: Economy, money: Money, features: Features, reliability: Reliability }[tab] ?? Retention;
   const r_ = obj(data?.range);
 
   return (
@@ -971,11 +1350,21 @@ export default function Insights({ tab, onAuthError }) {
         <div>
           <h1>Insights</h1>
           <p>
-            How players play, come back, progress and spend
+            How players play, come back, progress and spend · {ENV_NAMES[env]}
             {r_.from ? ` · ${dayLabel(r_.from)} – ${dayLabel(r_.to)} UTC` : ""}
           </p>
         </div>
         <div className="topbar-actions insights-tools">
+          <label className="range">
+            <span>Players</span>
+            <select value={env} onChange={(e) => V(e.target.value)}>
+              {ENVS.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
           <label className="range">
             <span>Range</span>
             <select value={range} onChange={(e) => R(e.target.value)}>
@@ -990,7 +1379,7 @@ export default function Insights({ tab, onAuthError }) {
             <i aria-hidden="true" />
             <span>{loading && !updated ? "Loading" : updated ? <>Updated <Ago at={updated} /></> : "—"}</span>
           </span>
-          <button className="button secondary" onClick={() => void load(range)} disabled={loading}>
+          <button className="button secondary" onClick={() => void load(range, env)} disabled={loading}>
             {loading ? <I.Loader className="spin" size={14} /> : null}
             Refresh
           </button>
@@ -1013,6 +1402,24 @@ export default function Insights({ tab, onAuthError }) {
         )
       ) : (
         <>
+          {emptyHere && (
+            <div className="notice" role="status">
+              <I.Alert size={18} />
+              <span>
+                No {ENV_NAMES[env]} players in this range yet. The data so far is{" "}
+                {elsewhere.map(([e_, n], i) => (
+                  <span key={e_}>
+                    {i ? (i === elsewhere.length - 1 ? " and " : ", ") : ""}
+                    <button type="button" className="text-button" onClick={() => V(e_)}>
+                      {ENV_NAMES[e_] ?? e_}
+                    </button>{" "}
+                    ({whole(n)} events)
+                  </span>
+                ))}
+                . TestFlight includes builds 11 and earlier, which didn't record their environment.
+              </span>
+            </div>
+          )}
           <div className="kpi-row insights-kpis">
             {tiles.map((t) => (
               <Tile key={t.title} {...t} few={few} />
