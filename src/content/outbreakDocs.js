@@ -9,7 +9,7 @@ export function outbreakDocs(supportEmail) {
       title: "Twin Trigger Outbreak Privacy Policy",
       updated: "November 18, 2026",
       summary:
-        "Twin Trigger Outbreak needs no account. This policy explains the small amount of data used for online co-op, optional Sign in with Apple backups, purchases and optional rewarded ads.",
+        "Twin Trigger Outbreak needs no account. This policy explains the data used for online co-op, gameplay analytics, cheat prevention, purchase verification, optional Sign in with Apple backups and optional rewarded ads.",
       canonicalPath: "docs/outbreak/privacy/",
       sections: [
         {
@@ -34,6 +34,21 @@ export function outbreakDocs(supportEmail) {
           ]
         },
         {
+          heading: "Gameplay analytics",
+          body: [
+            "The game sends usage events to our own server (Supabase, hosted in the United States). Analytics are on by default. They are tied to a random install ID that the game creates on your device. This ID is not your Apple ID, is not the device advertising identifier, and is not linked to your name.",
+            "The events cover: play sessions and how long they last; which screens and buttons are used; runs played (map, mode, waves reached, kills, time played, weapons used and when you go down); level-ups; items used; store pages opened; purchases started, completed or failed; rewarded ads offered and watched; and your device model, OS platform, app version, language and region setting, and screen size.",
+            "We use this only to balance the game, find bugs and progression problems, and understand which features are used. Analytics are first-party: they are not sold, not shared with third parties, not used for advertising and not used to track you across other companies' apps or websites."
+          ]
+        },
+        {
+          heading: "Cheat prevention",
+          body: [
+            "When you play online, changes to your in-game currency (cash and crystals earned and spent, and the reason for each change) are recorded against your online player ID on our server. The server keeps the official balance. Unusual gains may be rejected or flagged for review.",
+            "This record is used only to keep the game fair and to fix balance problems. It is not used for advertising."
+          ]
+        },
+        {
           heading: "Optional Sign in with Apple",
           body: [
             "Signing in with Apple is optional and is only used to back up your progress so it follows you to other devices. When you sign in, we receive Apple's anonymous user identifier for the game. We do not request your email address. If Apple provides your name, it is used once, on your device, to suggest a callsign, and is not sent to our server.",
@@ -43,7 +58,8 @@ export function outbreakDocs(supportEmail) {
         {
           heading: "In-app purchases",
           body: [
-            "In-app purchases are processed by Apple. We never see or store your payment details. The game receives confirmation of what was purchased so it can unlock items and restore purchases."
+            "In-app purchases are processed by Apple. We never receive or store your payment card details.",
+            "After a purchase, the game sends the App Store receipt for that purchase to our server, which checks it with Apple before the purchase is credited to your account. This prevents fraudulent purchases. The receipt information is used only to verify and credit purchases and to restore them."
           ]
         },
         {
@@ -72,8 +88,8 @@ export function outbreakDocs(supportEmail) {
         {
           heading: "How information is used and shared",
           body: [
-            "We use the information above only to run the game: to connect players for co-op, show friends lists, and back up and restore progress. We do not sell personal information and do not use it to build advertising profiles.",
-            "Service providers process information on our behalf only as described here: Supabase (server and database), Apple (Sign in with Apple, purchases and app distribution) and Google AdMob (rewarded ads). We may disclose information if required by law or to protect the security of the game and its players."
+            "We use the information above only to run and improve the game: to connect players for co-op, show friends lists, back up and restore progress, verify purchases, prevent cheating, and balance the game and fix bugs using analytics. We do not sell personal information, do not share analytics with third parties, and do not use it to build advertising profiles or to track you across other companies' apps and websites.",
+            "Service providers process information on our behalf only as described here: Supabase (server, database and analytics storage), Apple (Sign in with Apple, purchase verification and app distribution) and Google AdMob (rewarded ads). We may disclose information if required by law or to protect the security of the game and its players."
           ]
         },
         {
@@ -85,8 +101,9 @@ export function outbreakDocs(supportEmail) {
         {
           heading: "Retention and deletion",
           body: [
-            "Your player record and any cloud backup are kept until you delete them, or they may be removed after a long period of inactivity.",
-            "To delete your data, open Settings > Account > Delete Account in the game. This immediately erases your server record: your player ID, friend code, friends list and cloud backup. Progress saved only on your device stays there until you delete the game. You can also ask us to delete your data by contacting us."
+            "Your player record, cloud backup and currency record are kept until you delete them, or they may be removed after a long period of inactivity. Analytics events are kept for up to 24 months and are not linked to your name.",
+            "To delete your data, open Settings > Account > Delete Account in the game. This immediately erases your server record: your online player ID, friend code, friends list, cloud backup and currency record. Progress saved only on your device stays there until you delete the game.",
+            "To ask us to delete analytics tied to your install ID, or any other data, contact us. Include your friend code if you have one so we can find your records."
           ]
         },
         {
@@ -153,6 +170,12 @@ export function outbreakDocs(supportEmail) {
           heading: "How do I back up my progress?",
           body: [
             "Go to Settings > Account > Sign in with Apple. Your progress is then backed up and follows you to other devices where you sign in with the same Apple Account."
+          ]
+        },
+        {
+          heading: "Why did my crystals or cash change after going online?",
+          body: [
+            "When you play online, our server keeps the official balance of your cash and crystals, so your balance may update to match it when you reconnect. Purchases are credited once Apple confirms them. If something looks wrong, email us with your friend code (found in CO-OP) and we will look into it."
           ]
         },
         {
