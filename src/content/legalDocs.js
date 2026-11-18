@@ -1,6 +1,9 @@
+import { outbreakDocs } from "./outbreakDocs.js";
+
 export const supportEmail = "spermwhaledaily@gmail.com";
 
 export const docs = {
+  ...outbreakDocs(supportEmail),
   "eclipse-games-terms": {
     kind: "Terms",
     appName: "Eclipse Games",

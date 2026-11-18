@@ -11,6 +11,9 @@ export default defineConfig({
     rollupOptions: {
       input: {
         home: resolve(root, "index.html"),
+        outbreak: resolve(root, "apps/outbreak.html"),
+        outbreakPrivacy: resolve(root, "docs/outbreak/privacy/index.html"),
+        outbreakSupport: resolve(root, "docs/outbreak/support/index.html"),
         game: resolve(root, "gamePage.html"),
         games: resolve(root, "games/index.html"),
         gridlock: resolve(root, "games/gridlock.html"),
