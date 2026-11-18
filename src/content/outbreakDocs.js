@@ -51,7 +51,7 @@ export function outbreakDocs(supportEmail) {
         {
           heading: "Optional Sign in with Apple",
           body: [
-            "Signing in with Apple is optional and is only used to back up your progress so it follows you to other devices. When you sign in, we receive Apple's anonymous user identifier for the game. We do not request your email address. If Apple provides your name, it is used once, on your device, to suggest a callsign, and is not sent to our server.",
+            "Signing in with Apple is optional and lets your progress follow you to other devices. The game asks Apple for no name and no email address. We receive only Apple's anonymous user identifier for the game, which is used to link your online identity and cloud backup to your Apple account. Your callsign is only ever what you type in the game, and it is shown to your friends and to the players in your games.",
             "After you sign in, a backup of your game progress is stored with your player record so it can be restored on another device."
           ]
         },
