@@ -1,25 +1,32 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import * as I from "./icons.jsx";
+import { bootAuth, idToken, signIn, signInError, signOutUser } from "./outbreakAuth.js";
 
-// Read-only Twin Trigger Outbreak telemetry. The token is typed in by the owner, kept only in this
-// browser's localStorage and only ever sent to this URL.
+// Read-only Twin Trigger Outbreak telemetry. The owner signs in with Google (Firebase Auth, as in the
+// PawRise console); each read sends the Firebase ID token to this URL only, and the tto-console
+// function checks that it belongs to the owner.
 const API = "https://zmllsgdciwwbflsottbg.supabase.co/functions/v1/tto-console";
-const TOKEN_KEY = "outbreak-console-token";
+// Where the retired console token used to be kept; cleared on every load.
+const LEGACY_TOKEN_KEY = "outbreak-console-token";
 const REFRESH_EVERY = 5_000;
 const TIMEOUT = 15_000;
 export const PAWRISE_CONSOLE = "https://admin.eclipsestudios.io/";
 
+/** 401: no session, or it expired and could not be renewed. */
 class Unauthorised extends Error {}
+/** 403: signed in, but not with the owner's account. */
+class Forbidden extends Error {}
 
 async function fetchLive(token, signal) {
   const r = await fetch(API, {
-    headers: { "x-console-token": token },
+    headers: { Authorization: "Bearer " + token, "x-auth-kind": "firebase" },
     cache: "no-store",
     credentials: "omit",
     referrerPolicy: "no-referrer",
     signal,
   });
-  if (r.status === 401) throw new Unauthorised("That token was not accepted.");
+  if (r.status === 401) throw new Unauthorised("Your session expired. Sign in again.");
+  if (r.status === 403) throw new Forbidden("This account does not have access to the Outbreak console.");
   let body;
   try {
     body = await r.json();
@@ -31,33 +38,44 @@ async function fetchLive(token, signal) {
   return body;
 }
 
-// Local development only: `?mock` serves generated data (`?mock=empty` an unreleased game), and the
-// token "bad" shows the 401 path. `import.meta.env.DEV` is false in production builds, so the minifier
-// drops this branch and the mock module is never bundled.
+// Local development only: `?mock` skips Firebase and serves generated data (`?mock=empty` an
+// unreleased game, `?mock=forbidden` the wrong-account screen, `?mock=expired` the 401 path).
+// `import.meta.env.DEV` is false in production builds, so the minifier drops these branches and the
+// mock module is never bundled.
 const MOCK = import.meta.env.DEV && new URLSearchParams(location.search).has("mock");
-async function fetchConsole(token, signal) {
+const MOCK_MODE = MOCK ? new URLSearchParams(location.search).get("mock") : "";
+
+async function fetchConsole(signal) {
   if (MOCK) {
     const { mockConsole } = await import("./outbreakMock.js");
     await new Promise((r) => setTimeout(r, 250));
-    if (token === "bad") throw new Unauthorised("That token was not accepted.");
-    return mockConsole(new URLSearchParams(location.search).get("mock") === "empty");
+    if (MOCK_MODE === "forbidden") throw new Forbidden("This account does not have access to the Outbreak console.");
+    if (MOCK_MODE === "expired") throw new Unauthorised("Your session expired. Sign in again.");
+    return mockConsole(MOCK_MODE === "empty");
   }
-  return fetchLive(token, signal);
+  try {
+    return await fetchLive(await idToken(), signal);
+  } catch (err) {
+    if (!(err instanceof Unauthorised)) throw err;
+  }
+  // The token was refused: renew it once with Firebase, then give up and go back to sign-in.
+  let fresh;
+  try {
+    fresh = await idToken(true);
+  } catch {
+    throw new Unauthorised("Your session expired. Sign in again.");
+  }
+  if (!fresh) throw new Unauthorised("Sign in to continue.");
+  return fetchLive(fresh, signal);
 }
 
-function readToken() {
-  try {
-    return localStorage.getItem(TOKEN_KEY) || "";
-  } catch {
-    return "";
-  }
-}
-function saveToken(token) {
-  try {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
-  } catch {
-    /* Storage blocked: the token still works for this visit. */
+function clearLegacyToken() {
+  for (const store of [() => localStorage, () => sessionStorage]) {
+    try {
+      store().removeItem(LEGACY_TOKEN_KEY);
+    } catch {
+      /* Storage blocked: nothing was saved there either. */
+    }
   }
 }
 
@@ -708,27 +726,14 @@ function Dashboard({ data, skew }) {
 }
 
 // ---------------------------------------------------------------- shell
-function Login({ notice, onSignedIn }) {
-  const [token, T] = useState(""),
-    [busy, B] = useState(false),
-    [error, E] = useState(notice || "");
-  const submit = async (e) => {
-    e.preventDefault();
-    const t = token.trim();
-    if (!t) return E("Enter the console token.");
+function Login({ checking, user, error, onSignIn, onSignOut }) {
+  const [busy, B] = useState(false);
+  const start = async () => {
     B(true);
-    E("");
-    const ctl = new AbortController(),
-      timer = setTimeout(() => ctl.abort(), TIMEOUT);
     try {
-      const data = await fetchConsole(t, ctl.signal);
-      saveToken(t);
-      onSignedIn(t, data);
-    } catch (err) {
-      E(err instanceof Unauthorised ? err.message : err?.name === "AbortError" ? "The console did not respond in time. Try again." : err?.message || "The console could not be reached.");
-      B(false);
+      await onSignIn();
     } finally {
-      clearTimeout(timer);
+      B(false);
     }
   };
   return (
@@ -737,26 +742,34 @@ function Login({ notice, onSignedIn }) {
         <I.Crosshair size={40} />
         <span>Outbreak</span>
       </div>
-      <form className="login-panel" onSubmit={submit}>
+      <div className="login-panel">
         <I.Lock size={24} />
         <h1>Your developer workspace</h1>
         <p>Live players, runs and money for Twin Trigger Outbreak.</p>
-        <label>
-          Console token
-          <input type="password" name="token" autoComplete="current-password" spellCheck={false} autoCapitalize="off" value={token} onChange={(e) => T(e.target.value)} disabled={busy} autoFocus />
-        </label>
+        {checking ? (
+          <div className="loading" role="status">
+            <I.Loader className="spin" size={18} /> Checking your session
+          </div>
+        ) : (
+          <button className="button" type="button" onClick={start} disabled={busy}>
+            {busy ? <I.Loader className="spin" size={16} /> : null}
+            {busy ? "Waiting for Google…" : "Sign in with Google"}
+          </button>
+        )}
         {error && (
           <div className="error" role="alert">
             <I.Alert size={18} />
             <span>{error}</span>
           </div>
         )}
-        <button className="button" type="submit" disabled={busy}>
-          {busy ? <I.Loader className="spin" size={16} /> : null}
-          {busy ? "Checking…" : "Sign in"}
-        </button>
-        <small>Owner access only. The token stays in this browser until you sign out.</small>
-      </form>
+        <small>Owner access only</small>
+        {user && <p className="muted">Signed in as {user.email}.</p>}
+        {user && (
+          <button className="button secondary" type="button" onClick={onSignOut}>
+            Use another account
+          </button>
+        )}
+      </div>
       <p className="login-switch">
         Looking for PawRise? <a href={PAWRISE_CONSOLE}>Open the PawRise console</a>
       </p>
@@ -801,7 +814,7 @@ function useActiveSection() {
   return active;
 }
 
-function Console({ token, initial, onSignOut, onUnauthorised }) {
+function Console({ initial, onSignOut, onAuthError }) {
   const [data, D] = useState(initial),
     [updated, U] = useState(initial ? Date.now() : 0),
     [skew, S] = useState(() => (initial ? (Date.parse(initial.now) || Date.now()) - Date.now() : 0)),
@@ -823,7 +836,7 @@ function Console({ token, initial, onSignOut, onUnauthorised }) {
     const ctl = new AbortController(),
       timer = setTimeout(() => ctl.abort(), TIMEOUT);
     try {
-      const d = await fetchConsole(token, ctl.signal);
+      const d = await fetchConsole(ctl.signal);
       if (!alive.current) return;
       const at = Date.now();
       D(d);
@@ -833,13 +846,13 @@ function Console({ token, initial, onSignOut, onUnauthorised }) {
       E("");
     } catch (err) {
       if (!alive.current) return;
-      if (err instanceof Unauthorised) onUnauthorised();
+      if (err instanceof Unauthorised || err instanceof Forbidden) onAuthError(err);
       else E(err?.name === "AbortError" ? "The console did not respond in time." : err?.message || "The console could not be reached.");
     } finally {
       clearTimeout(timer);
       busy.current = false;
     }
-  }, [token, onUnauthorised]);
+  }, [onAuthError]);
   useEffect(() => {
     if (paused) return;
     if (reuseInitial.current) reuseInitial.current = false;
@@ -960,31 +973,96 @@ function Console({ token, initial, onSignOut, onUnauthorised }) {
   );
 }
 
+const MOCK_USER = { uid: "mock-owner", email: "owner@example.test" };
+
 export default function OutbreakConsole() {
-  const [session, S] = useState(() => {
-    const token = readToken();
-    return token ? { token, data: null } : null;
-  });
-  const [notice, N] = useState("");
+  // user: undefined until Firebase answers, then the signed-in user or null. session: set once the
+  // console has accepted that user (data may still be null if the first read failed for another reason).
+  const [user, U] = useState(undefined),
+    [session, S] = useState(null),
+    [checking, C] = useState(true),
+    [error, E] = useState("");
+  const onUser = useRef(() => {}),
+    current = useRef(undefined),
+    mockAuth = useRef(null);
+
+  useEffect(() => {
+    clearLegacyToken();
+    let generation = 0,
+      alive = true,
+      unsubscribe = () => {};
+    // Like the PawRise console: every sign-in is checked against the server before the workspace opens.
+    onUser.current = (u) => {
+      const mine = ++generation;
+      current.current = u;
+      U(u);
+      S(null);
+      if (!u) return C(false);
+      C(true);
+      E("");
+      const ctl = new AbortController(),
+        timer = setTimeout(() => ctl.abort(), TIMEOUT);
+      fetchConsole(ctl.signal)
+        .then((data) => {
+          if (alive && mine === generation) S({ uid: u.uid, data });
+        })
+        .catch((err) => {
+          if (!alive || mine !== generation) return;
+          if (err instanceof Forbidden) E(err.message);
+          else if (err instanceof Unauthorised) {
+            E(err.message);
+            void (MOCK ? mockAuth.current(null) : signOutUser());
+          }
+          // Anything else (network, timeout, 5xx): open the workspace, which shows the error and retries.
+          else S({ uid: u.uid, data: null });
+        })
+        .finally(() => {
+          clearTimeout(timer);
+          if (alive && mine === generation) C(false);
+        });
+    };
+    if (MOCK) {
+      mockAuth.current = (u) => onUser.current(u);
+      onUser.current(null);
+    } else
+      bootAuth((u) => onUser.current(u))
+        .then((stop) => {
+          if (alive) unsubscribe = stop;
+          else stop();
+        })
+        .catch((err) => {
+          if (!alive) return;
+          E(err?.message || "Google sign-in could not start.");
+          C(false);
+        });
+    return () => {
+      alive = false;
+      generation++;
+      unsubscribe();
+    };
+  }, []);
+
+  const startSignIn = useCallback(async () => {
+    E("");
+    if (MOCK) return mockAuth.current(MOCK_USER);
+    try {
+      const { user: u } = await signIn();
+      // Choosing the account that is already signed in fires no auth change, so check it again here.
+      if (u && u.uid === current.current?.uid) onUser.current(u);
+    } catch (err) {
+      E(signInError(err));
+    }
+  }, []);
   const signOut = useCallback(() => {
-    saveToken("");
-    N("");
-    S(null);
+    E("");
+    void (MOCK ? mockAuth.current(null) : signOutUser());
   }, []);
-  const unauthorised = useCallback(() => {
-    saveToken("");
-    N("The saved token is no longer accepted. Sign in again.");
+  const authError = useCallback((err) => {
     S(null);
+    E(err.message);
+    if (err instanceof Unauthorised) void (MOCK ? mockAuth.current(null) : signOutUser());
   }, []);
-  if (!session)
-    return (
-      <Login
-        notice={notice}
-        onSignedIn={(token, data) => {
-          N("");
-          S({ token, data });
-        }}
-      />
-    );
-  return <Console key={session.token} token={session.token} initial={session.data} onSignOut={signOut} onUnauthorised={unauthorised} />;
+
+  if (!session) return <Login checking={checking} user={user} error={error} onSignIn={startSignIn} onSignOut={signOut} />;
+  return <Console key={session.uid} initial={session.data} onSignOut={signOut} onAuthError={authError} />;
 }

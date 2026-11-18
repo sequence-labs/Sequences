@@ -566,6 +566,10 @@ nav a .external {
 .login-panel .error {
   margin: 0;
 }
+.login-panel .loading {
+  padding: 8px 0;
+  justify-content: flex-start;
+}
 .login-panel small {
   margin-top: 6px;
 }
