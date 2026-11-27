@@ -220,7 +220,8 @@ export default function SandalphonPage() {
     stars > 0
       ? `Star it on GitHub (${stars.toLocaleString("en-US")} so far)`
       : "Star it on GitHub";
-  const downloadHref = release ? release.url : releases;
+  // A fixed name that every release also uploads, so the button works even if the version lookup fails.
+  const downloadHref = release ? release.url : `${releases}/download/Sandalphon.dmg`;
   return (
     <div className="company sdp">
       <a className="skip-link" href="#main">
