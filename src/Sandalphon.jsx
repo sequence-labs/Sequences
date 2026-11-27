@@ -1,0 +1,445 @@
+import { useEffect, useRef, useState } from "react";
+import sandalphonIcon from "./assets/apps/sandalphon.png";
+import { CompanyFooter, CompanyHeader } from "./Company.jsx";
+import "./company.css";
+import "./sandalphon.css";
+
+const repo = "https://github.com/IftatBhuiyan/sandalphon";
+const releases = `${repo}/releases/latest`;
+const latestApi =
+  "https://api.github.com/repos/IftatBhuiyan/sandalphon/releases/latest";
+
+/* Every line below is real output from the Sandalphon engine for exactly
+   these keystrokes. Each pair is [what was typed, what it became].
+   `back` marks a look-back: typing this word also repairs an earlier one. */
+const lines = [
+  [
+    ["i", "I"],
+    ["got", "got"],
+    ["it", "it"],
+    ["form", "form"],
+    ["the", "the"],
+    ["store", "store", { back: [3, "from"] }],
+    ["yestreday.", "yesterday."],
+  ],
+  [
+    ["teh", "The"],
+    ["quick", "quick"],
+    ["borwn", "brown"],
+    ["fox", "fox"],
+    ["jumsp", "jumps"],
+    ["over", "over"],
+    ["teh", "the"],
+    ["lazy", "lazy"],
+    ["dog.", "dog."],
+  ],
+  [
+    ["i", "I"],
+    ["dont", "don't"],
+    ["knwo", "know"],
+    ["waht", "what"],
+    ["happend,", "happened,"],
+    ["but", "but"],
+    ["its", "it's"],
+    ["definately", "definitely"],
+    ["workign", "working"],
+    ["now.", "now."],
+  ],
+  [
+    ["we", "We"],
+    ["went", "went"],
+    ["to", "to"],
+    ["london", "London"],
+    ["last", "last"],
+    ["wendesday", "Wednesday"],
+    ["and", "and"],
+    ["it", "it"],
+    ["was", "was"],
+    ["beatiful.", "beautiful."],
+  ],
+  [
+    ["the", "The"],
+    ["api", "API"],
+    ["is", "is"],
+    ["async", "async"],
+    ["and", "and"],
+    ["i", "I"],
+    ["use", "use"],
+    ["postgres.", "Postgres."],
+  ],
+];
+
+const handles = [
+  ["Slipped fingers", "jumsp over teh fence", "jumps over the fence"],
+  ["Spelling", "definately tommorow", "definitely tomorrow"],
+  ["Apostrophes and capitals", "i dont know. its fine", "I don't know. It's fine"],
+  ["Names and places", "london last wendesday", "London last Wednesday"],
+  ["Small grammar slips", "this is an test of a apple", "This is a test of an apple"],
+  ["Words it should leave alone", "the api is async", "The API is async"],
+];
+
+const numbers = [
+  ["86%", "of finger slips in common words are fixed on their own. 1.1% end up as the wrong word; the rest are left as typed."],
+  ["62%", "of real human misspellings are fixed with no surrounding context, and the right word is offered 88% of the time."],
+  ["1 in 16,000", "correctly typed words is wrongly changed by the look-back pass."],
+  ["0.13 ms", "of work per key press, so typing never waits for it."],
+];
+
+function useLatestRelease() {
+  const [release, setRelease] = useState(null);
+  useEffect(() => {
+    let live = true;
+    fetch(latestApi, { headers: { Accept: "application/vnd.github+json" } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!live || !data) return;
+        const dmg = (data.assets || []).find((a) => a.name.endsWith(".dmg"));
+        if (!dmg) return;
+        setRelease({
+          version: String(data.tag_name || "").replace(/^v/, ""),
+          url: dmg.browser_download_url,
+          size: Math.round(dmg.size / 1048576),
+        });
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  return release;
+}
+
+function useStars() {
+  const [stars, setStars] = useState(null);
+  useEffect(() => {
+    let live = true;
+    fetch("https://api.github.com/repos/IftatBhuiyan/sandalphon")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (live && data && Number.isFinite(data.stargazers_count)) {
+          setStars(data.stargazers_count);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  return stars;
+}
+
+function TypingSheet() {
+  const reduced = useRef(
+    typeof matchMedia !== "undefined" &&
+      matchMedia("(prefers-reduced-motion: reduce)").matches,
+  ).current;
+  const [playing, setPlaying] = useState(!reduced);
+  const [view, setView] = useState(() =>
+    reduced
+      ? { line: 0, words: lines[0].map(([, to]) => ({ text: to })), partial: "", keys: lines[0].map(([t]) => t).join(" ") }
+      : { line: 0, words: [], partial: "", keys: "" },
+  );
+  const cursor = useRef({ line: 0, word: 0, char: 0 });
+
+  useEffect(() => {
+    if (!playing) return undefined;
+    let timer;
+    const step = () => {
+      const c = cursor.current;
+      const line = lines[c.line];
+      if (c.word >= line.length) {
+        timer = setTimeout(() => {
+          cursor.current = { line: (c.line + 1) % lines.length, word: 0, char: 0 };
+          setView({ line: cursor.current.line, words: [], partial: "", keys: "" });
+          timer = setTimeout(step, 500);
+        }, 2600);
+        return;
+      }
+      const [typed, final, extra] = line[c.word];
+      if (c.char < typed.length) {
+        c.char += 1;
+        const partial = typed.slice(0, c.char);
+        setView((v) => ({ ...v, partial, keys: v.keys + typed[c.char - 1] }));
+        timer = setTimeout(step, 55 + Math.random() * 70);
+        return;
+      }
+      // Space pressed: the word is committed and, if needed, corrected.
+      setView((v) => {
+        const words = v.words.map((w) => ({ ...w, fresh: false }));
+        words.push({ text: final, was: typed !== final ? typed : null, fresh: typed !== final });
+        if (extra?.back) {
+          const [index, to] = extra.back;
+          words[index] = { text: to, was: words[index].text, fresh: true, back: true };
+        }
+        return { ...v, words, partial: "", keys: v.keys + " " };
+      });
+      c.word += 1;
+      c.char = 0;
+      timer = setTimeout(step, typed !== final || extra?.back ? 420 : 150);
+    };
+    timer = setTimeout(step, 600);
+    return () => clearTimeout(timer);
+  }, [playing]);
+
+  const finalText = lines[view.line].map(([, to]) => to).join(" ");
+  return (
+    <figure className="sdp-sheet" aria-label="Typing demonstration">
+      <div className="sdp-keys" aria-hidden="true">
+        <span>Keys pressed</span>
+        <code>{view.keys || " "}</code>
+      </div>
+      <p className="sdp-typed" aria-hidden="true">
+        {view.words.map((w, i) => (
+          <span
+            key={`${view.line}-${i}-${w.text}`}
+            className={w.fresh ? (w.back ? "sdp-word fixed back" : "sdp-word fixed") : "sdp-word"}
+          >
+            {w.text}{" "}
+          </span>
+        ))}
+        <span className="sdp-word">{view.partial}</span>
+        <i className="sdp-caret" />
+      </p>
+      <p className="sdp-sr">Example: typing “{lines[view.line].map(([t]) => t).join(" ")}” gives “{finalText}”.</p>
+      <figcaption>
+        <span>Real output from the app, replayed.</span>
+        {!reduced && (
+          <button type="button" onClick={() => setPlaying((p) => !p)} aria-pressed={!playing}>
+            {playing ? "Pause" : "Play"}
+          </button>
+        )}
+      </figcaption>
+    </figure>
+  );
+}
+
+export default function SandalphonPage() {
+  const release = useLatestRelease();
+  const stars = useStars();
+  const starLabel =
+    stars > 0
+      ? `Star it on GitHub (${stars.toLocaleString("en-US")} so far)`
+      : "Star it on GitHub";
+  const downloadHref = release ? release.url : releases;
+  return (
+    <div className="company sdp">
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <CompanyHeader />
+      <main id="main">
+        <section className="sdp-hero" aria-labelledby="sdp-title">
+          <div className="wrap">
+            <nav className="crumbs" aria-label="Breadcrumb">
+              <a href="/">Eclipse Studios</a>
+              <span aria-hidden="true">/</span>
+              <a href="/#products">Our work</a>
+              <span aria-hidden="true">/</span>
+              <span aria-current="page">Sandalphon</span>
+            </nav>
+            <div className="sdp-hero-head">
+              <img
+                className="sdp-icon"
+                src={sandalphonIcon}
+                alt="Sandalphon app icon"
+                width="112"
+                height="112"
+              />
+              <div>
+                <h1 id="sdp-title">Sandalphon</h1>
+                <p className="sdp-lede">
+                  Autocorrect for everything you type on your Mac. You type,
+                  it fixes the slips, and nothing appears on screen.
+                </p>
+              </div>
+            </div>
+
+            <TypingSheet />
+
+            <div className="sdp-actions">
+              <a className="sdp-download" href={downloadHref}>
+                <strong>Download for Mac</strong>
+                <span>
+                  {release
+                    ? `Version ${release.version}, ${release.size} MB`
+                    : "Latest release on GitHub"}
+                </span>
+              </a>
+              <a className="sdp-source" href={repo}>
+                Read the source on GitHub
+              </a>
+              <a className="sdp-source" href={repo}>
+                {starLabel}
+              </a>
+              <p className="sdp-req">
+                Free and open source. macOS 14 or later, on Apple silicon and
+                Intel. Signed and notarized by Apple.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="sdp-band" aria-labelledby="sdp-handles">
+          <div className="wrap sdp-split">
+            <div className="sdp-aside">
+              <h2 id="sdp-handles">What it fixes</h2>
+              <p>
+                It changes a word only when it is confident. Press Backspace
+                straight after a correction and your word comes back, and
+                Sandalphon never touches that word again.
+              </p>
+            </div>
+            <ul className="sdp-pairs">
+              {handles.map(([label, from, to]) => (
+                <li key={label}>
+                  <h3>{label}</h3>
+                  <p className="from">{from}</p>
+                  <p className="to">{to}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section className="sdp-fold" aria-labelledby="sdp-back">
+          <div className="wrap sdp-split">
+            <div className="sdp-aside">
+              <h2 id="sdp-back">It goes back for the ones you missed</h2>
+            </div>
+            <div className="sdp-prose">
+              <p>
+                “Form” is a real word, so it is left alone. Then you type “the
+                store”, and it is clear you meant “from”. Sandalphon steps
+                back, repairs it and returns the caret to where you are, while
+                you keep typing.
+              </p>
+              <p>
+                Suggestions stay hidden until you ask. Press{" "}
+                <kbd>⌥</kbd> <kbd>Esc</kbd> for completions of the word you
+                are on, or select a passage, right-click and choose Fix Typos
+                with Sandalphon.
+              </p>
+              <p>
+                It stays out of terminals, code editors and password managers,
+                skips password fields, search boxes and address bars, and
+                leaves links, email addresses and file paths as you typed
+                them.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="sdp-band" aria-labelledby="sdp-private">
+          <div className="wrap sdp-split">
+            <div className="sdp-aside">
+              <h2 id="sdp-private">It sees every key, so it keeps nothing</h2>
+            </div>
+            <div className="sdp-prose">
+              <p>
+                Everything runs on your Mac. What you type is never stored and
+                never leaves the machine. There is no account, no analytics,
+                no usage counting and no crash reporting.
+              </p>
+              <p>
+                The only time it goes online is to check GitHub for a new
+                version, and you can switch that off. The words it learns from
+                you live in one file on your Mac that you can read or erase.
+              </p>
+              <p>
+                You do not have to take that on trust: the{" "}
+                <a href={repo}>whole app is open source</a>.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="sdp-fold" aria-labelledby="sdp-numbers">
+          <div className="wrap">
+            <h2 id="sdp-numbers">How good is it, honestly</h2>
+            <dl className="sdp-numbers">
+              {numbers.map(([figure, text]) => (
+                <div key={figure}>
+                  <dt>{figure}</dt>
+                  <dd>{text}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="sdp-weak">
+              Where it is weak: three- and four-letter slips are often
+              ambiguous and are left alone, uncommon first names typed in
+              lowercase are sometimes changed, and it only knows English. The
+              tests that produce these numbers are{" "}
+              <a href={`${repo}#how-good-is-it`}>in the repository</a>.
+            </p>
+          </div>
+        </section>
+
+        <section className="sdp-band" aria-labelledby="sdp-install">
+          <div className="wrap sdp-split">
+            <div className="sdp-aside">
+              <h2 id="sdp-install">Install</h2>
+              <a className="sdp-download small" href={downloadHref}>
+                <strong>Download for Mac</strong>
+                <span>
+                  {release ? `Version ${release.version}` : "Latest release"}
+                </span>
+              </a>
+            </div>
+            <ol className="sdp-steps">
+              <li>Open the download and drag Sandalphon to Applications.</li>
+              <li>
+                Open it and allow Accessibility access. macOS requires this
+                for any app that reads and corrects typing.
+              </li>
+              <li>
+                Let it switch off the built-in autocorrect, so the two do not
+                fight over the same word.
+              </li>
+              <li>Type anywhere. Updates arrive inside the app.</li>
+            </ol>
+          </div>
+        </section>
+
+        <section className="sdp-open" aria-labelledby="sdp-open-title">
+          <div className="wrap sdp-split">
+            <div className="sdp-aside">
+              <h2 id="sdp-open-title">Open source, MIT licensed</h2>
+            </div>
+            <div className="sdp-prose">
+              <p>
+                The engine, the app and the tests are all public. The most
+                useful thing you can send is a wrong correction: what you
+                typed, what you got, and which app you were in.
+              </p>
+              <ul className="sdp-links">
+                <li>
+                  <a href={repo}>Source code</a>
+                </li>
+                <li>
+                  <a href={`${repo}/issues/new/choose`}>
+                    Report a wrong correction
+                  </a>
+                </li>
+                <li>
+                  <a href={`${repo}/blob/main/CONTRIBUTING.md`}>
+                    Contribute a fix
+                  </a>
+                </li>
+                <li>
+                  <a href={`${repo}/releases`}>All releases</a>
+                </li>
+                <li>
+                  <a href={repo}>{starLabel}</a>
+                </li>
+                <li>
+                  <a href={`${repo}/discussions`}>Ideas and questions</a>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </main>
+      <CompanyFooter />
+    </div>
+  );
+}
