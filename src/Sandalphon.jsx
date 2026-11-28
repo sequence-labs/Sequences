@@ -213,6 +213,178 @@ function TypingSheet() {
   );
 }
 
+const demoBase = "/sandalphon-demo/";
+
+/* Word-level difference between what was typed and what the engine returned, for the "fixed" line. */
+function changedWords(expected, actual) {
+  const a = expected.split(/(\s+)/), b = actual.split(/(\s+)/);
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  let j = 0;
+  while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+  const bare = (w) => w.join("").trim().replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu, "");
+  const from = bare(a.slice(i, a.length - j)), to = bare(b.slice(i, b.length - j));
+  return from && to && from !== to ? [from, to] : null;
+}
+
+function TryIt() {
+  const [phase, setPhase] = useState("idle"); // idle | loading | ready | error
+  const [size, setSize] = useState(null);
+  const [got, setGot] = useState(0);
+  const [fixes, setFixes] = useState([]);
+  const [error, setError] = useState("");
+  const box = useRef(null);
+  const engine = useRef(null);
+
+  useEffect(() => {
+    // Only the tiny file list is read up front, to say how big the download is.
+    fetch(`${demoBase}manifest.json`).then((r) => (r.ok ? r.json() : null))
+      .then((m) => m && setSize(m.bytes)).catch(() => {});
+    return () => engine.current?.worker.terminate();
+  }, []);
+
+  function start() {
+    setPhase("loading");
+    const worker = new Worker(`${demoBase}worker.js`, { type: "module" });
+    const waiting = new Map();
+    let seq = 0;
+    const call = (msg) => new Promise((resolve) => {
+      const id = ++seq;
+      waiting.set(id, resolve);
+      worker.postMessage({ ...msg, id });
+    });
+    worker.onmessage = ({ data: m }) => {
+      if (m.type === "progress") { setGot(m.received); if (m.total) setSize(m.total); }
+      else if (m.type === "ready") setPhase("ready");
+      else if (m.type === "error") { setError(m.message); setPhase("error"); }
+      else if (m.type === "text") { waiting.get(m.id)?.(m); waiting.delete(m.id); }
+    };
+    worker.onerror = () => { setError("The demo could not start in this browser."); setPhase("error"); };
+    engine.current = { worker, call, known: "", queue: Promise.resolve(), settle: 0 };
+    worker.postMessage({ type: "load", base: demoBase });
+  }
+
+  // Keys are handled one at a time, in order, against the text as it stands when their turn comes.
+  useEffect(() => {
+    const el = box.current;
+    if (phase !== "ready" || !el) return undefined;
+    el.focus();
+    const e = engine.current;
+    const show = (text, after) => {
+      el.value = text + after;
+      el.setSelectionRange(text.length, text.length);
+      e.known = text;
+    };
+    const note = (expected, text) => {
+      const c = changedWords(expected, text);
+      if (c) setFixes((f) => [c, ...f].slice(0, 4));
+    };
+    const settleSoon = () => {
+      clearTimeout(e.settle);
+      // The app revises an earlier word just before your next key; here it is shown after a short pause.
+      e.settle = setTimeout(() => {
+        e.queue = e.queue.then(async () => {
+          if (el.value.slice(0, el.selectionStart) !== e.known || el.selectionStart !== el.selectionEnd) return;
+          const before = e.known, after = el.value.slice(el.selectionEnd);
+          const r = await e.call({ type: "settle" });
+          if (r.changed) { note(before, r.text); show(r.text, after); }
+        });
+      }, 350);
+    };
+    const onBeforeInput = (ev) => {
+      let keys = null;
+      if (ev.inputType === "insertText" && ev.data) keys = ev.data;
+      else if (ev.inputType === "insertLineBreak" || ev.inputType === "insertParagraph") keys = "\n";
+      else if (ev.inputType === "deleteContentBackward") keys = "\u0008";
+      if (keys === null || ev.isComposing) return; // paste, dictation, IME: let the browser do it
+      ev.preventDefault();
+      e.queue = e.queue.then(async () => {
+        let start = el.selectionStart;
+        const end = el.selectionEnd;
+        if (start !== end) {
+          // Typing over a selection replaces it; Backspace just removes it.
+          el.value = el.value.slice(0, start) + el.value.slice(end);
+          el.setSelectionRange(start, start);
+          if (keys === "\u0008") { e.known = null; return; }
+        }
+        const before = el.value.slice(0, start), after = el.value.slice(start);
+        if (before !== e.known) await e.call({ type: "seed", text: before });
+        const expected = keys === "\u0008" ? before.slice(0, -1) : before + keys;
+        const r = await e.call({ type: "type", keys });
+        if (keys !== "\u0008") note(expected, r.text);
+        show(r.text, after);
+        settleSoon();
+      }).catch(() => {});
+    };
+    el.addEventListener("beforeinput", onBeforeInput);
+    return () => el.removeEventListener("beforeinput", onBeforeInput);
+  }, [phase]);
+
+  const mb = (n) => (n / 1e6).toFixed(1);
+  return (
+    <section className="sdp-try" aria-labelledby="sdp-try-title">
+      <div className="wrap sdp-split">
+        <div className="sdp-aside">
+          <h2 id="sdp-try-title">Try it here</h2>
+          <p>
+            This is the real Sandalphon engine, compiled to run in your
+            browser. What you type stays on this page: nothing is sent
+            anywhere or saved.
+          </p>
+        </div>
+        <div className="sdp-try-body">
+          {phase === "ready" ? (
+            <>
+              <textarea
+                ref={box}
+                className="sdp-try-box"
+                rows={5}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                aria-label="Type here to try Sandalphon"
+                placeholder="Type with a few slips, for example: i got it form teh store yestreday"
+              />
+              <p className="sdp-try-fixes" aria-live="polite">
+                {fixes.length ? (
+                  fixes.map(([from, to], i) => (
+                    <span key={`${i}-${from}`}><s>{from}</s> {to}</span>
+                  ))
+                ) : (
+                  <span className="hint">Corrections show up here as they happen.</span>
+                )}
+              </p>
+            </>
+          ) : (
+            <div className="sdp-try-start">
+              <button type="button" onClick={start} disabled={phase === "loading"}>
+                {phase === "loading"
+                  ? size ? `Loading ${mb(got)} of ${mb(size)} MB` : "Loading"
+                  : "Start the demo"}
+              </button>
+              <p>
+                {phase === "error"
+                  ? `It did not load: ${error}`
+                  : `Downloads the engine and its word lists${size ? `, ${mb(size)} MB` : ""}, only when you start it.`}
+              </p>
+              {phase === "loading" && size ? (
+                <div className="sdp-try-bar" role="progressbar" aria-valuemin={0} aria-valuemax={size} aria-valuenow={got}>
+                  <i style={{ width: `${Math.min(100, (100 * got) / size)}%` }} />
+                </div>
+              ) : null}
+            </div>
+          )}
+          <p className="sdp-try-note">
+            On your Mac the app does the same in every app you type in.{" "}
+            <a href={`${demoBase}data/README.md`}>Word data sources and licences</a>.
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function SandalphonPage() {
   const release = useLatestRelease();
   const stars = useStars();
@@ -279,6 +451,8 @@ export default function SandalphonPage() {
             </div>
           </div>
         </section>
+
+        <TryIt />
 
         <section className="sdp-band" aria-labelledby="sdp-handles">
           <div className="wrap sdp-split">
@@ -387,7 +561,11 @@ export default function SandalphonPage() {
               </a>
             </div>
             <ol className="sdp-steps">
-              <li>Open the download and drag Sandalphon to Applications.</li>
+              <li>
+                Open the download and drag Sandalphon to Applications, or
+                install it with Homebrew:
+                <code className="sdp-brew">brew install --cask iftatbhuiyan/tap/sandalphon</code>
+              </li>
               <li>
                 Open it and allow Accessibility access. macOS requires this
                 for any app that reads and corrects typing.

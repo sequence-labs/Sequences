@@ -480,3 +480,106 @@
     background: none;
   }
 }
+
+/* Try it */
+.sdp .sdp-try {
+  padding: clamp(56px, 7vw, 88px) 0;
+}
+.sdp .sdp-try-body {
+  display: grid;
+  gap: 14px;
+  max-width: 40em;
+}
+.sdp .sdp-try-box {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 9em;
+  padding: 18px 20px;
+  font: 400 clamp(19px, 2vw, 22px) / 1.45 var(--s-serif);
+  color: var(--s-ink);
+  background: var(--s-sheet);
+  border: 1px solid var(--s-line);
+  border-radius: 6px;
+  box-shadow: 0 14px 30px -20px rgba(33, 29, 71, 0.35);
+  resize: vertical;
+}
+.sdp .sdp-try-box:focus {
+  outline: 2px solid var(--s-rose);
+  outline-offset: 2px;
+}
+.sdp .sdp-try-fixes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  min-height: 1.6em;
+  font-size: 15px;
+  color: var(--s-body);
+}
+.sdp .sdp-try-fixes s {
+  color: var(--s-muted);
+  text-decoration-color: rgba(214, 51, 108, 0.6);
+}
+.sdp .sdp-try-fixes .hint {
+  color: var(--s-muted);
+}
+.sdp .sdp-try-start {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 26px;
+  background: var(--s-sheet);
+  border: 1px dashed var(--s-line);
+  border-radius: 6px;
+}
+.sdp .sdp-try-start button {
+  font: 600 16px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  color: #fffdf7;
+  background: var(--s-ink);
+  border: 0;
+  border-radius: 6px;
+  padding: 14px 22px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.sdp .sdp-try-start button:hover:not(:disabled) {
+  background: var(--s-indigo);
+}
+.sdp .sdp-try-start button:disabled {
+  cursor: progress;
+  opacity: 0.85;
+}
+.sdp .sdp-try-start p,
+.sdp .sdp-try-note {
+  font-size: 14px;
+  color: var(--s-muted);
+}
+.sdp .sdp-try-note a {
+  text-decoration: underline;
+  text-decoration-color: var(--s-rose);
+  text-underline-offset: 3px;
+}
+.sdp .sdp-try-bar {
+  width: min(100%, 320px);
+  height: 4px;
+  background: var(--s-line);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.sdp .sdp-try-bar i {
+  display: block;
+  height: 100%;
+  background: var(--s-rose);
+  transition: width 120ms linear;
+}
+.sdp .sdp-brew {
+  display: block;
+  margin-top: 8px;
+  padding: 8px 12px;
+  font: 13px/1.5 ui-monospace, "SF Mono", Menlo, monospace;
+  color: var(--s-ink);
+  background: var(--s-sheet);
+  border: 1px solid var(--s-line);
+  border-radius: 5px;
+  overflow-x: auto;
+  white-space: nowrap;
+}

@@ -1,3 +1,6 @@
 node_modules/
 dist/
 .DS_Store
+
+# Built by the Sandalphon repo: scripts/build-web.sh public/sandalphon-demo
+public/sandalphon-demo/
