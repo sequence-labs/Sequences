@@ -310,6 +310,10 @@
   text-decoration-color: var(--s-rose);
   text-underline-offset: 3px;
 }
+.sdp-prose code {
+  font: 0.92em ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color: var(--s-ink);
+}
 .sdp kbd {
   display: inline-block;
   min-width: 1.5em;

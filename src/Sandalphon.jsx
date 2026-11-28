@@ -75,6 +75,7 @@ const handles = [
   ["Apostrophes and capitals", "i dont know. its fine", "I don't know. It's fine"],
   ["Names and places", "london last wendesday", "London last Wednesday"],
   ["Small grammar slips", "this is an test of a apple", "This is a test of an apple"],
+  ["Real words in the wrong place", "put it over their by the door", "put it over there by the door"],
   ["Words it should leave alone", "the api is async", "The API is async"],
 ];
 
@@ -493,6 +494,17 @@ export default function SandalphonPage() {
                 <kbd>⌥</kbd> <kbd>Esc</kbd> for completions of the word you
                 are on, or select a passage, right-click and choose Fix Typos
                 with Sandalphon.
+              </p>
+              <p>
+                Changed your mind later? Press <kbd>⌃</kbd> <kbd>⌥</kbd>{" "}
+                <kbd>Z</kbd> to put back the latest correction, even after you
+                have kept typing, or pick one from Recent Corrections in the
+                menu bar. That list lives in memory and is gone when you quit.
+              </p>
+              <p>
+                Text shortcuts save the typing you repeat: set{" "}
+                <code>;addr</code> once and it becomes your address wherever
+                you type it. They are kept in one file on your Mac.
               </p>
               <p>
                 It stays out of terminals, code editors and password managers,
