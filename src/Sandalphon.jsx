@@ -82,7 +82,7 @@ const handles = [
 
 const numbers = [
   ["81%", "of finger slips are fixed when real sentences are typed without looking. 2.5% end up as the wrong word; the rest are left as typed."],
-  ["62%", "of real human misspellings are fixed with no surrounding context, and the right word is offered 88% of the time."],
+  ["64%", "of real human misspellings are fixed with no surrounding context, and the right word is offered 89% of the time."],
   ["1 in 11,000", "correctly typed words is wrongly changed by the look-back pass."],
   ["0.04 ms", "of work per key press, so typing never waits for it."],
 ];
@@ -520,18 +520,25 @@ export default function SandalphonPage() {
         <section className="sdp-band" aria-labelledby="sdp-private">
           <div className="wrap sdp-split">
             <div className="sdp-aside">
-              <h2 id="sdp-private">It sees every key, so it keeps nothing</h2>
+              <h2 id="sdp-private">It sees every key, so it keeps almost nothing</h2>
             </div>
             <div className="sdp-prose">
               <p>
-                Everything runs on your Mac. What you type is never stored and
-                never leaves the machine. There is no account, no analytics,
-                no usage counting and no crash reporting.
+                Everything runs on your Mac. What you type never leaves the
+                machine, and your text itself is never written to disk. There is
+                no account, no analytics, no usage counting and no crash
+                reporting.
+              </p>
+              <p>
+                To fit suggestions to how you write, it keeps counts of words and
+                short phrases you use more than once. Anything typed only once is
+                not saved, except a word whose correction you undid, so it is
+                left alone next time. That file stays on your Mac, out of Time
+                Machine, and you can read or erase it.
               </p>
               <p>
                 The only time it goes online is to check GitHub for a new
-                version, and you can switch that off. The words it learns from
-                you live in one file on your Mac that you can read or erase.
+                version, and you can switch that off.
               </p>
               <p>
                 You do not have to take that on trust: the{" "}
@@ -553,9 +560,11 @@ export default function SandalphonPage() {
               ))}
             </dl>
             <p className="sdp-weak">
-              Where it is weak: three- and four-letter slips are often
-              ambiguous and are left alone, uncommon first names typed in
-              lowercase are sometimes changed, and it only knows English. The
+              Where it is weak: a slip in a word of one to three letters is
+              fixed only when the word before makes it clear, so about a
+              quarter of those are still left as typed; uncommon first names
+              typed in lowercase are sometimes changed; and it only knows
+              English. The
               tests that produce these numbers are{" "}
               <a href={`${repo}#how-good-is-it`}>in the repository</a>.
             </p>
