@@ -288,7 +288,9 @@ function TryIt() {
         e.queue = e.queue.then(async () => {
           if (el.value.slice(0, el.selectionStart) !== e.known || el.selectionStart !== el.selectionEnd) return;
           const before = e.known, after = el.value.slice(el.selectionEnd);
+          const whole = el.value;
           const r = await e.call({ type: "settle" });
+          if (el.value !== whole) { e.known = null; return; }
           if (r.changed) { note(before, r.text); show(r.text, after); }
         });
       }, 350);
@@ -310,9 +312,13 @@ function TryIt() {
           if (keys === "\u0008") { e.known = null; return; }
         }
         const before = el.value.slice(0, start), after = el.value.slice(start);
+        const whole = el.value;
         if (before !== e.known) await e.call({ type: "seed", text: before });
         const expected = keys === "\u0008" ? before.slice(0, -1) : before + keys;
         const r = await e.call({ type: "type", keys });
+        // Something else changed the box while the engine was working (a paste, a drop): keep that, and
+        // start afresh from it on the next key.
+        if (el.value !== whole || el.selectionStart !== start) { e.known = null; return; }
         if (keys !== "\u0008") note(expected, r.text);
         show(r.text, after);
         settleSoon();
