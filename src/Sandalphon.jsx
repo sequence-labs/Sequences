@@ -76,14 +76,15 @@ const handles = [
   ["Names and places", "london last wendesday", "London last Wednesday"],
   ["Small grammar slips", "this is an test of a apple", "This is a test of an apple"],
   ["Real words in the wrong place", "put it over their by the door", "put it over there by the door"],
+  ["Long words typed fast", "new tehnolpogy from the gvpoernment", "New technology from the government"],
   ["Words it should leave alone", "the api is async", "The API is async"],
 ];
 
 const numbers = [
-  ["86%", "of finger slips in common words are fixed on their own. 1.1% end up as the wrong word; the rest are left as typed."],
+  ["81%", "of finger slips are fixed when real sentences are typed without looking. 2.5% end up as the wrong word; the rest are left as typed."],
   ["62%", "of real human misspellings are fixed with no surrounding context, and the right word is offered 88% of the time."],
-  ["1 in 16,000", "correctly typed words is wrongly changed by the look-back pass."],
-  ["0.13 ms", "of work per key press, so typing never waits for it."],
+  ["1 in 11,000", "correctly typed words is wrongly changed by the look-back pass."],
+  ["0.04 ms", "of work per key press, so typing never waits for it."],
 ];
 
 function useLatestRelease() {
@@ -485,9 +486,9 @@ export default function SandalphonPage() {
             <div className="sdp-prose">
               <p>
                 “Form” is a real word, so it is left alone. Then you type “the
-                store”, and it is clear you meant “from”. Sandalphon steps
-                back, repairs it and returns the caret to where you are, while
-                you keep typing.
+                store”, and it is clear you meant “from”. Sandalphon repairs
+                it behind you while you keep typing. The caret never moves, and
+                light shimmers through the word so you can see what changed.
               </p>
               <p>
                 Suggestions stay hidden until you ask. Press{" "}
