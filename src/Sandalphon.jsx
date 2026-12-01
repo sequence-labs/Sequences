@@ -487,8 +487,9 @@ export default function SandalphonPage() {
               <p>
                 “Form” is a real word, so it is left alone. Then you type “the
                 store”, and it is clear you meant “from”. Sandalphon repairs
-                it behind you while you keep typing. The caret never moves, and
-                light shimmers through the word so you can see what changed.
+                it behind you while you keep typing, without walking the caret
+                back to it, and light shimmers through the word so you can see
+                what changed.
               </p>
               <p>
                 Suggestions stay hidden until you ask. Press{" "}
@@ -525,20 +526,20 @@ export default function SandalphonPage() {
             <div className="sdp-prose">
               <p>
                 Everything runs on your Mac. What you type never leaves the
-                machine, and your text itself is never written to disk. There is
-                no account, no analytics, no usage counting and no crash
-                reporting.
+                machine, and no record of your typing is kept: no transcript, no
+                keystroke log. There is no account, no analytics, no usage
+                counting and no crash reporting.
               </p>
               <p>
-                To fit suggestions to how you write, it keeps counts of words and
-                short phrases you use more than once. Anything typed only once is
-                not saved, except a word whose correction you undid, so it is
-                left alone next time. That file stays on your Mac, out of Time
-                Machine, and you can read or erase it.
+                To fit corrections to how you write, it keeps one file of words
+                and short phrases you have used more than once, words whose
+                correction you undid, and the names from your Mac account.
+                Something typed only once is not saved. That file stays on your
+                Mac, out of Time Machine, and you can read or erase it.
               </p>
               <p>
-                The only time it goes online is to check GitHub for a new
-                version, and you can switch that off.
+                It only goes online to check for and download updates from
+                GitHub, and you can switch automatic checks off.
               </p>
               <p>
                 You do not have to take that on trust: the{" "}
