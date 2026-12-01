@@ -424,7 +424,8 @@ export default function SandalphonPage() {
                 <h1 id="sdp-title">Sandalphon</h1>
                 <p className="sdp-lede">
                   Autocorrect for everything you type on your Mac. You type,
-                  it fixes the slips, and nothing appears on screen.
+                  it fixes the slips, and nothing appears on screen apart from
+                  a brief shimmer when it goes back to fix a word.
                 </p>
               </div>
             </div>
