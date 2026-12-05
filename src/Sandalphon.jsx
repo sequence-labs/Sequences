@@ -81,10 +81,10 @@ const handles = [
 ];
 
 const numbers = [
-  ["81%", "of finger slips are fixed when real sentences are typed without looking. 2.5% end up as the wrong word; the rest are left as typed."],
-  ["64%", "of real human misspellings are fixed with no surrounding context, and the right word is offered 89% of the time."],
-  ["1 in 11,000", "correctly typed words is wrongly changed by the look-back pass."],
-  ["0.04 ms", "of work per key press, so typing never waits for it."],
+  ["79%", "of the mistakes real people leave in their typing that are not words are fixed (72% in the last version), and 18% of the ones that are real words (7% before)."],
+  ["70%", "of real human misspellings are fixed with no surrounding context, and the right word is offered 90% of the time."],
+  ["1 in 900", "words typed is changed wrongly, a third fewer than in the last version."],
+  ["0.05 ms", "of work per key press, so typing never waits for it."],
 ];
 
 function useLatestRelease() {
@@ -540,9 +540,12 @@ export default function SandalphonPage() {
               <p>
                 To fit corrections to how you write, it keeps one file of words
                 and short phrases you have used more than once, words whose
-                correction you undid, and the names from your Mac account.
-                Something typed only once is not saved. That file stays on your
-                Mac, out of Time Machine, and you can read or erase it.
+                correction you undid, repairs you made by hand twice the same
+                way, and the names from your Mac account. Apart from a word
+                whose correction you undid, something typed only once is not
+                saved, and nothing with a digit or a symbol in it ever is. That
+                file stays on your Mac, readable only by your account and out
+                of Time Machine, and you can read or erase it.
               </p>
               <p>
                 It only goes online to check for and download updates from
