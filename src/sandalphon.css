@@ -71,6 +71,55 @@
   color: var(--s-body);
 }
 
+/* Who is typing: a row of choices above the sheet's folded corner. */
+.sdp-who {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.sdp-who-label {
+  flex: none;
+  font-size: 13px;
+  color: var(--s-muted);
+}
+.sdp-who-options {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.sdp-who-options::-webkit-scrollbar {
+  display: none;
+}
+.sdp-who-options button {
+  flex: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--s-ink);
+  background: transparent;
+  border: 1px solid var(--s-line);
+  border-radius: 999px;
+  padding: 6px 14px;
+  min-height: 34px;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+.sdp-who-options button:hover {
+  border-color: var(--s-ink);
+}
+.sdp-who-options button[aria-pressed="true"] {
+  background: var(--s-ink);
+  border-color: var(--s-ink);
+  color: var(--s-sheet);
+}
+.sdp-who-options button:focus-visible {
+  outline: 2px solid var(--s-rose);
+  outline-offset: 2px;
+}
+
 /* The sheet of paper the demo types on. Its top-right corner is folded
    over, showing the rose side of the card. */
 .sdp .sdp-sheet {
@@ -120,9 +169,10 @@
 }
 .sdp .sdp-typed {
   margin: 18px 0 0;
-  min-height: 3.6em;
+  /* Room for the longest passage, so the sheet does not grow as it types. */
+  min-height: 4.8em;
   font-family: var(--s-serif);
-  font-size: clamp(28px, 4.6vw, 58px);
+  font-size: clamp(22px, 3.3vw, 42px);
   line-height: 1.2;
   letter-spacing: -0.015em;
   color: var(--s-ink);
@@ -467,7 +517,13 @@
     grid-template-columns: 1fr;
   }
   .sdp .sdp-typed {
-    min-height: 4.8em;
+    min-height: 8.4em;
+  }
+  .sdp .sdp-who {
+    justify-content: flex-start;
+  }
+  .sdp .sdp-who-options {
+    mask-image: linear-gradient(to right, #000 82%, transparent);
   }
   .sdp .sdp-keys span {
     display: none;

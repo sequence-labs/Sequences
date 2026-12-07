@@ -3,71 +3,12 @@ import sandalphonIcon from "./assets/apps/sandalphon.png";
 import { CompanyFooter, CompanyHeader } from "./Company.jsx";
 import "./company.css";
 import "./sandalphon.css";
+import { typists } from "./sandalphonTypists.js";
 
 const repo = "https://github.com/IftatBhuiyan/sandalphon";
 const releases = `${repo}/releases/latest`;
 const latestApi =
   "https://api.github.com/repos/IftatBhuiyan/sandalphon/releases/latest";
-
-/* Every line below is real output from the Sandalphon engine for exactly
-   these keystrokes. Each pair is [what was typed, what it became].
-   `back` marks a look-back: typing this word also repairs an earlier one. */
-const lines = [
-  [
-    ["i", "I"],
-    ["got", "got"],
-    ["it", "it"],
-    ["form", "form"],
-    ["the", "the"],
-    ["store", "store", { back: [3, "from"] }],
-    ["yestreday.", "yesterday."],
-  ],
-  [
-    ["teh", "The"],
-    ["quick", "quick"],
-    ["borwn", "brown"],
-    ["fox", "fox"],
-    ["jumsp", "jumps"],
-    ["over", "over"],
-    ["teh", "the"],
-    ["lazy", "lazy"],
-    ["dog.", "dog."],
-  ],
-  [
-    ["i", "I"],
-    ["dont", "don't"],
-    ["knwo", "know"],
-    ["waht", "what"],
-    ["happend,", "happened,"],
-    ["but", "but"],
-    ["its", "it's"],
-    ["definately", "definitely"],
-    ["workign", "working"],
-    ["now.", "now."],
-  ],
-  [
-    ["we", "We"],
-    ["went", "went"],
-    ["to", "to"],
-    ["london", "London"],
-    ["last", "last"],
-    ["wendesday", "Wednesday"],
-    ["and", "and"],
-    ["it", "it"],
-    ["was", "was"],
-    ["beatiful.", "beautiful."],
-  ],
-  [
-    ["the", "The"],
-    ["api", "API"],
-    ["is", "is"],
-    ["async", "async"],
-    ["and", "and"],
-    ["i", "I"],
-    ["use", "use"],
-    ["postgres.", "Postgres."],
-  ],
-];
 
 const handles = [
   ["Slipped fingers", "jumsp over teh fence", "jumps over the fence"],
@@ -130,88 +71,126 @@ function useStars() {
   return stars;
 }
 
+const finalWords = (passage) => {
+  const words = passage.map(([, to]) => to);
+  for (const [, , extra] of passage) for (const [i, to] of extra?.back ?? []) words[i] = to;
+  return words;
+};
+
 function TypingSheet() {
   const reduced = useRef(
     typeof matchMedia !== "undefined" &&
       matchMedia("(prefers-reduced-motion: reduce)").matches,
   ).current;
+  const [who, setWho] = useState(typists[0].id);
+  const typist = typists.find((t) => t.id === who);
   const [playing, setPlaying] = useState(!reduced);
-  const [view, setView] = useState(() =>
-    reduced
-      ? { line: 0, words: lines[0].map(([, to]) => ({ text: to })), partial: "", keys: lines[0].map(([t]) => t).join(" ") }
-      : { line: 0, words: [], partial: "", keys: "" },
-  );
-  const cursor = useRef({ line: 0, word: 0, char: 0 });
+  const still = (passage) => ({
+    passage,
+    words: finalWords(typist.passages[passage]).map((text) => ({ text })),
+    partial: "",
+    keys: typist.passages[passage].map(([t]) => t).join(" "),
+  });
+  const [view, setView] = useState(() => (reduced ? still(0) : { passage: 0, words: [], partial: "", keys: "" }));
+  const cursor = useRef({ passage: 0, word: 0, char: 0 });
+
+  const choose = (id) => {
+    if (id === who) return;
+    cursor.current = { passage: 0, word: 0, char: 0 };
+    setWho(id);
+    const t = typists.find((x) => x.id === id);
+    setView(
+      reduced
+        ? { passage: 0, words: finalWords(t.passages[0]).map((text) => ({ text })), partial: "", keys: t.passages[0].map(([w]) => w).join(" ") }
+        : { passage: 0, words: [], partial: "", keys: "" },
+    );
+    if (!reduced) setPlaying(true);
+  };
 
   useEffect(() => {
     if (!playing) return undefined;
+    const { passages, keyDelay: [lo, hi] } = typist;
+    // A beat after each fix, so it can be seen; shorter for quicker typists.
+    const fixPause = Math.round(hi * 3.6);
     let timer;
     const step = () => {
       const c = cursor.current;
-      const line = lines[c.line];
-      if (c.word >= line.length) {
+      const passage = passages[c.passage];
+      if (c.word >= passage.length) {
         timer = setTimeout(() => {
-          cursor.current = { line: (c.line + 1) % lines.length, word: 0, char: 0 };
-          setView({ line: cursor.current.line, words: [], partial: "", keys: "" });
-          timer = setTimeout(step, 500);
-        }, 2600);
+          cursor.current = { passage: (c.passage + 1) % passages.length, word: 0, char: 0 };
+          setView({ passage: cursor.current.passage, words: [], partial: "", keys: "" });
+          timer = setTimeout(step, 450);
+        }, 2800);
         return;
       }
-      const [typed, final, extra] = line[c.word];
+      const [typed, final, extra] = passage[c.word];
       if (c.char < typed.length) {
         c.char += 1;
         const partial = typed.slice(0, c.char);
         setView((v) => ({ ...v, partial, keys: v.keys + typed[c.char - 1] }));
-        timer = setTimeout(step, 55 + Math.random() * 70);
+        const pause = lo + Math.random() * (hi - lo) + (/[.,?!:]/.test(typed[c.char - 1]) ? hi * 2 : 0);
+        timer = setTimeout(step, pause);
         return;
       }
       // Space pressed: the word is committed and, if needed, corrected.
       setView((v) => {
         const words = v.words.map((w) => ({ ...w, fresh: false }));
-        words.push({ text: final, was: typed !== final ? typed : null, fresh: typed !== final });
-        if (extra?.back) {
-          const [index, to] = extra.back;
-          words[index] = { text: to, was: words[index].text, fresh: true, back: true };
-        }
+        words.push({ text: final, fresh: typed !== final });
+        for (const [index, to] of extra?.back ?? []) words[index] = { text: to, fresh: true, back: true };
         return { ...v, words, partial: "", keys: v.keys + " " };
       });
       c.word += 1;
       c.char = 0;
-      timer = setTimeout(step, typed !== final || extra?.back ? 420 : 150);
+      timer = setTimeout(step, typed !== final || extra?.back ? fixPause : lo + Math.random() * (hi - lo));
     };
-    timer = setTimeout(step, 600);
+    timer = setTimeout(step, 500);
     return () => clearTimeout(timer);
-  }, [playing]);
+  }, [playing, typist]);
 
-  const finalText = lines[view.line].map(([, to]) => to).join(" ");
+  const passage = typist.passages[view.passage];
   return (
-    <figure className="sdp-sheet" aria-label="Typing demonstration">
-      <div className="sdp-keys" aria-hidden="true">
-        <span>Keys pressed</span>
-        <code>{view.keys || " "}</code>
+    <div className="sdp-demo">
+      <div className="sdp-who" role="group" aria-label="Who is typing">
+        <span className="sdp-who-label" aria-hidden="true">Typing as</span>
+        <div className="sdp-who-options">
+          {typists.map((t) => (
+            <button key={t.id} type="button" aria-pressed={t.id === who} onClick={() => choose(t.id)}>
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
-      <p className="sdp-typed" aria-hidden="true">
-        {view.words.map((w, i) => (
-          <span
-            key={`${view.line}-${i}-${w.text}`}
-            className={w.fresh ? (w.back ? "sdp-word fixed back" : "sdp-word fixed") : "sdp-word"}
-          >
-            {w.text}{" "}
-          </span>
-        ))}
-        <span className="sdp-word">{view.partial}</span>
-        <i className="sdp-caret" />
-      </p>
-      <p className="sdp-sr">Example: typing “{lines[view.line].map(([t]) => t).join(" ")}” gives “{finalText}”.</p>
-      <figcaption>
-        <span>Real output from the app, replayed.</span>
-        {!reduced && (
-          <button type="button" onClick={() => setPlaying((p) => !p)} aria-pressed={!playing}>
-            {playing ? "Pause" : "Play"}
-          </button>
-        )}
-      </figcaption>
-    </figure>
+      <figure className="sdp-sheet" aria-label="Typing demonstration">
+        <div className="sdp-keys" aria-hidden="true">
+          <span>Keys pressed</span>
+          <code>{view.keys || " "}</code>
+        </div>
+        <p className="sdp-typed" aria-hidden="true">
+          {view.words.map((w, i) => (
+            <span
+              key={`${who}-${view.passage}-${i}-${w.text}`}
+              className={w.fresh ? (w.back ? "sdp-word fixed back" : "sdp-word fixed") : "sdp-word"}
+            >
+              {w.text}{" "}
+            </span>
+          ))}
+          <span className="sdp-word">{view.partial}</span>
+          <i className="sdp-caret" />
+        </p>
+        <p className="sdp-sr">
+          Example ({typist.label}): typing “{passage.map(([t]) => t).join(" ")}” gives “{finalWords(passage).join(" ")}”.
+        </p>
+        <figcaption>
+          <span>Real output from the app, replayed. {typist.pace}.</span>
+          {!reduced && (
+            <button type="button" onClick={() => setPlaying((p) => !p)} aria-pressed={!playing}>
+              {playing ? "Pause" : "Play"}
+            </button>
+          )}
+        </figcaption>
+      </figure>
+    </div>
   );
 }
 
