@@ -1,12 +1,29 @@
-import React from "react";
+import React, { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
-import App from "./App.jsx";
 import "./styles.css";
 
-const root = createRoot(document.getElementById("root"));
-
-root.render(
+const page = document.body.dataset.page || "home";
+const Company = lazy(() =>
+  import("./Company.jsx").then((module) => ({
+    default: page === "product" ? module.ProductPage : module.CompanyHome,
+  })),
+);
+const App = lazy(() => import("./App.jsx"));
+const isCompany = page === "home" || page === "product";
+createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <App page={document.body.dataset.page || "home"} docId={document.body.dataset.docId} />
-  </React.StrictMode>
+    <Suspense
+      fallback={
+        <div role="status" style={{ padding: 32 }}>
+          Loading Eclipse Studios…
+        </div>
+      }
+    >
+      {isCompany ? (
+        <Company productId={document.body.dataset.product} />
+      ) : (
+        <App page={page} docId={document.body.dataset.docId} />
+      )}
+    </Suspense>
+  </React.StrictMode>,
 );

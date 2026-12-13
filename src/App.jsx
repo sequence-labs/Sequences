@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { CompanyHeader, CompanyFooter } from "./Company.jsx";
+import { lazy, useEffect, useRef, useState } from "react";
 import eclipseAppIcon from "./assets/eclipse-app-icon.png";
-import eclipseSun from "./assets/eclipse-sun.png";
 import { createPuzzle } from "./content/gameData.js";
-import { docGroups, docs, supportEmail } from "./content/legalDocs.js";
-import { GamesHub, GridlockGame, TileTanglesGame } from "./wordsmithGames.jsx";
+import { docGroups, docs } from "./content/legalDocs.js";
+const GamesHub = lazy(() => import("./wordsmithGames.jsx").then(module => ({ default: module.GamesHub })));
+const GridlockGame = lazy(() => import("./wordsmithGames.jsx").then(module => ({ default: module.GridlockGame })));
+const TileTanglesGame = lazy(() => import("./wordsmithGames.jsx").then(module => ({ default: module.TileTanglesGame })));
 
-const brand = "Eclipse Studios";
 const tileSize = 72;
 const tutorialTileSize = 64;
 const tutorialMiniTileSize = 39;
@@ -57,7 +58,8 @@ function pathToRoot() {
   if (window.location.hostname.endsWith("github.io") && sitePath.startsWith("Sequences/")) {
     sitePath = sitePath.slice("Sequences/".length);
   }
-  const depth = sitePath.split("/").filter(Boolean).length - 1;
+  const segments = sitePath.split("/").filter(Boolean);
+  const depth = sitePath.endsWith("/") ? segments.length : segments.length - 1;
   return depth > 0 ? "../".repeat(depth) : "";
 }
 
@@ -92,147 +94,9 @@ function Shell({ children, tone = "dark" }) {
   return <div className={`site-shell ${tone}`}>{children}</div>;
 }
 
-function SiteNav({ compact = false, brandMode = "full" }) {
-  return (
-    <header className={`site-nav ${compact ? "compact" : ""}`}>
-      <a className={`brand-mark ${brandMode === "mark" ? "mark-only" : ""}`} href={href("index.html")} aria-label="Eclipse Studios home">
-        <span className="brand-glyph brand-glyph-image">
-          <img src={eclipseAppIcon} alt="" />
-        </span>
-        {brandMode !== "mark" && <span>{brand}</span>}
-      </a>
-      <nav aria-label="Primary navigation">
-        <a href={href("games/index.html")}>Play</a>
-        <a href={href("docs/index.html")}>Docs</a>
-        <a href={href("docs/support.html")}>Support</a>
-      </nav>
-    </header>
-  );
-}
+function SiteNav() { return <CompanyHeader />; }
 
-function TileLogo({ animated = false }) {
-  const rows = [
-    ["C", "L", "U", "E", "S", ""],
-    ["", "W", "O", "R", "D", "S"],
-    ["S", "H", "I", "F", "T", ""],
-    ["", "P", "L", "A", "Y", ""]
-  ];
-
-  return (
-    <div className={`tile-logo ${animated ? "animated" : ""}`} aria-hidden="true">
-      {rows.flatMap((row, rowIndex) =>
-        row.map((letter, columnIndex) => (
-          <span
-            className={`tile-logo-cell ${letter ? "" : "empty"}`}
-            style={{ "--delay": `${(rowIndex * 6 + columnIndex) * 55}ms` }}
-            key={`${rowIndex}-${columnIndex}`}
-          >
-            {letter}
-          </span>
-        ))
-      )}
-    </div>
-  );
-}
-
-function HomePage() {
-  return (
-    <Shell>
-      <SiteNav brandMode="mark" />
-      <main>
-        <section className="hero-section">
-          <div className="hero-copy">
-            <p className="eyebrow">Puzzle apps and public docs</p>
-            <h1>
-              <span>Eclipse</span>
-              <span>Studios</span>
-            </h1>
-            <p className="hero-text">
-              A small studio for sharp little word games and public app documents.
-            </p>
-            <div className="hero-actions">
-              <a className="primary-action" href={href("games/index.html")}>Explore games</a>
-            </div>
-            <p className="hero-doc-note">
-              Looking for privacy policies, terms, or support? <a href={href("docs/index.html")}>Open docs</a>.
-            </p>
-          </div>
-          <div className="hero-art">
-            <img className="hero-eclipse-sun" src={eclipseSun} alt="" />
-            <TileLogo animated />
-            <div className="hero-word">
-              <span>S</span>
-              <span>O</span>
-              <span>L</span>
-              <span>V</span>
-              <span>E</span>
-            </div>
-          </div>
-        </section>
-
-        <section className="feature-band" aria-labelledby="sequences-title">
-          <div>
-            <p className="eyebrow">Playable arcade</p>
-            <h2 id="sequences-title">Sequences, Gridlock, and Tile Tangles now share one Eclipse home.</h2>
-          </div>
-          <p>
-            Solve clues, build words from grids, or untangle two hidden five-letter answers.
-          </p>
-          <a className="text-link" href={href("games/index.html")}>Open the arcade</a>
-        </section>
-
-        <section className="apps-section" aria-labelledby="apps-title">
-          <div className="section-heading">
-            <p className="eyebrow">Current games</p>
-            <h2 id="apps-title">Three web-playable word puzzles, each with its own rhythm.</h2>
-          </div>
-          <div className="app-list">
-            <article>
-              <span>01</span>
-              <h3>Sequences</h3>
-              <p>Clue words slide into a hidden answer down the center.</p>
-              <a className="text-link" href={href("gamePage.html")}>Play Sequences</a>
-            </article>
-            <article>
-              <span>02</span>
-              <h3>Gridlock</h3>
-              <p>Build real words from a living grid before the tiles time out.</p>
-              <a className="text-link" href={href("games/gridlock.html")}>Play Gridlock</a>
-            </article>
-            <article>
-              <span>03</span>
-              <h3>Tile Tangles</h3>
-              <p>Move letters through empty slots to restore two five-letter words.</p>
-              <a className="text-link" href={href("games/tile-tangles.html")}>Play Tile Tangles</a>
-            </article>
-          </div>
-        </section>
-
-        <section className="docs-callout" aria-labelledby="docs-title">
-          <div>
-            <p className="eyebrow">Document hub</p>
-            <h2 id="docs-title">Terms, privacy policies, and support stay in one place.</h2>
-          </div>
-          <a className="primary-action" href={href("docs/index.html")}>View all documents</a>
-        </section>
-      </main>
-      <SiteFooter />
-    </Shell>
-  );
-}
-
-function SiteFooter() {
-  return (
-    <footer className="site-footer">
-      <span>{brand}</span>
-      <a href={href("terms-of-service.html")}>Terms</a>
-      <a href={href("privacy-policy.html")}>Privacy</a>
-      <a href={href("spy-privacy-policy.html")}>Spy Privacy</a>
-      <a href={href("patchit-privacy-policy.html")}>PatchIt Privacy</a>
-      <a href={href("user-support.html")}>Support</a>
-    </footer>
-  );
-}
+function SiteFooter() { return <CompanyFooter />; }
 
 function GamePage() {
   const inputRefs = useRef(new Map());
@@ -741,8 +605,8 @@ function DocsIndex() {
       <main className="docs-index">
         <section className="docs-hero">
           <p className="eyebrow">Eclipse Studios documents</p>
-          <h1>Terms, privacy policies, and support for every current app.</h1>
-          <p>Use the clean docs links below, or keep using the legacy URLs already shipped in apps and App Store metadata.</p>
+          <h1>A home for the details.</h1>
+          <p>Privacy, terms, and help for Eclipse Studios apps.</p>
         </section>
         <section className="doc-groups" aria-label="Document groups">
           {docGroups.map((group) => (
@@ -811,5 +675,5 @@ export default function App({ page, docId }) {
   if (page === "tile-tangles") return <Shell><SiteNav compact /><TileTanglesGame /><SiteFooter /></Shell>;
   if (page === "docs") return <DocsIndex />;
   if (page === "legal") return <LegalPage docId={docId} />;
-  return <HomePage />;
+  return <DocsIndex />;
 }
